@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Backrooms: Escape</title>
 <style>
 /* ============================================================
@@ -106,6 +106,29 @@ canvas { display:block; }
 #dialogName { font-size:12px; letter-spacing:4px; color:#b09a3a; margin-bottom:10px; }
 #dialogText { font-size:14px; color:#cfc6a8; line-height:1.7; min-height:44px; }
 #dialogNext { text-align:right; font-size:10px; letter-spacing:2px; color:#6d6549; margin-top:8px; }
+/* ============================================================
+   Controles tactiles: joystick y botones
+   ============================================================ */
+body.touch-device { touch-action:none; -webkit-user-select:none; user-select:none; }
+#touchUI { position:fixed; inset:0; z-index:60; pointer-events:none; display:none; }
+#touchUI.visible { display:block; }
+#touchZone { position:absolute; left:0; bottom:0; width:46%; height:62%; pointer-events:auto; }
+#touchBase { position:absolute; width:118px; height:118px; border-radius:50%;
+  border:2px solid rgba(200,190,150,.4); background:rgba(10,9,6,.35);
+  left:0; top:0; transform:translate(-50%,-50%); display:none; }
+#touchStick { position:absolute; width:54px; height:54px; border-radius:50%;
+  background:rgba(200,190,150,.45); border:2px solid rgba(230,220,180,.6);
+  left:0; top:0; transform:translate(-50%,-50%); display:none; }
+.tbtn { position:absolute; width:64px; height:64px; border-radius:50%;
+  background:rgba(10,9,6,.55); border:1px solid rgba(200,190,150,.5);
+  color:#d8cfa6; font-size:13px; letter-spacing:1px; pointer-events:auto;
+  display:flex; align-items:center; justify-content:center; font-family:inherit; }
+.tbtn:active, .tbtn.on { background:rgba(120,105,60,.65); border-color:#e0d5a8; }
+#btnTAct { right:20px; bottom:118px; width:76px; height:76px; font-size:16px; }
+#btnTRun { right:110px; bottom:52px; }
+#btnTFlash { right:20px; bottom:26px; }
+#btnTInv { right:110px; bottom:132px; }
+#btnTPause { right:16px; top:16px; width:52px; height:52px; font-size:11px; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -212,6 +235,17 @@ canvas { display:block; }
   <div id="dialogName"></div>
   <div id="dialogText"></div>
   <div id="dialogNext">[ E PARA CONTINUAR ]</div>
+</div>
+
+<div id="touchUI">
+  <div id="touchZone"></div>
+  <div id="touchBase"></div>
+  <div id="touchStick"></div>
+  <button class="tbtn" id="btnTAct">E</button>
+  <button class="tbtn" id="btnTRun">CORRER</button>
+  <button class="tbtn" id="btnTFlash">LUZ</button>
+  <button class="tbtn" id="btnTInv">MOCHILA</button>
+  <button class="tbtn" id="btnTPause">PAUSA</button>
 </div>
 
 <script type="module">
@@ -2378,8 +2412,12 @@ class Player {
       if(keys['KeyA']) ix -= 1;
       if(keys['KeyD']) ix += 1;
     }
+    if(gameState === 'playing' && touchInput.active){
+      ix += touchInput.mx;
+      iz += touchInput.my;
+    }
     const moving = (ix !== 0 || iz !== 0);
-    this.running = moving && keys['ShiftLeft'] && this.stamina > 1;
+    this.running = moving && (keys['ShiftLeft'] || touchInput.run) && this.stamina > 1;
     if(this.running){
       this.stamina = Math.max(0, this.stamina - CONFIG.staminaDrain * dt);
     } else {
@@ -3047,6 +3085,96 @@ renderer.domElement.addEventListener('click', () => {
     renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
   }
 });
+
+/* ============================================================
+   Controles tactiles: joystick flotante, mirar arrastrando,
+   botones de accion. Solo se muestran en pantallas tactiles.
+   ============================================================ */
+const touchInput = { active:false, mx:0, my:0, run:false, joyId:-1, lookId:-1, bx:0, by:0, lx:0, ly:0 };
+(function initTouch(){
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  if(!isTouch) return;
+  document.body.classList.add('touch-device');
+  $('touchUI').classList.add('visible');
+  const zone = $('touchZone'), base = $('touchBase'), stick = $('touchStick');
+  const R = 54;
+  const placeJoystick = (tx, ty) => {
+    base.style.left = tx + 'px'; base.style.top = ty + 'px';
+    stick.style.left = tx + 'px'; stick.style.top = ty + 'px';
+    base.style.display = 'block'; stick.style.display = 'block';
+  };
+  const hideJoystick = () => { base.style.display = 'none'; stick.style.display = 'none'; };
+  document.addEventListener('touchstart', e => {
+    if(gameState !== 'playing') return;
+    for(const t of e.changedTouches){
+      if(t.clientX < window.innerWidth * 0.46 && touchInput.joyId === -1){
+        touchInput.joyId = t.identifier;
+        touchInput.bx = t.clientX; touchInput.by = t.clientY;
+        touchInput.active = true;
+        placeJoystick(t.clientX, t.clientY);
+      } else if(touchInput.lookId === -1){
+        touchInput.lookId = t.identifier;
+        touchInput.lx = t.clientX; touchInput.ly = t.clientY;
+      }
+    }
+  }, { passive:false });
+  document.addEventListener('touchmove', e => {
+    if(gameState !== 'playing') return;
+    e.preventDefault();
+    for(const t of e.changedTouches){
+      if(t.identifier === touchInput.joyId){
+        let dx = t.clientX - touchInput.bx, dy = t.clientY - touchInput.by;
+        const d = Math.hypot(dx, dy);
+        if(d > R){ dx = dx / d * R; dy = dy / d * R; }
+        stick.style.left = (touchInput.bx + dx) + 'px';
+        stick.style.top = (touchInput.by + dy) + 'px';
+        touchInput.mx = dx / R;
+        touchInput.my = dy / R;
+      } else if(t.identifier === touchInput.lookId){
+        const s = 0.0048 * settings.sens;
+        player.yaw -= (t.clientX - touchInput.lx) * s;
+        player.pitch -= (t.clientY - touchInput.ly) * s;
+        player.pitch = Math.max(-CONFIG.pitchLimit, Math.min(CONFIG.pitchLimit, player.pitch));
+        touchInput.lx = t.clientX; touchInput.ly = t.clientY;
+      }
+    }
+  }, { passive:false });
+  const endTouch = e => {
+    for(const t of e.changedTouches){
+      if(t.identifier === touchInput.joyId){
+        touchInput.joyId = -1;
+        touchInput.active = false;
+        touchInput.mx = 0; touchInput.my = 0;
+        hideJoystick();
+      } else if(t.identifier === touchInput.lookId){
+        touchInput.lookId = -1;
+      }
+    }
+  };
+  document.addEventListener('touchend', endTouch);
+  document.addEventListener('touchcancel', endTouch);
+  const bindBtn = (id, fn) => {
+    const b = $(id);
+    b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); fn(e); }, { passive:false });
+  };
+  bindBtn('btnTAct', () => {
+    if(gameState === 'playing') doInteract();
+    else if(gameState === 'note' || gameState === 'dialog') hideOverlay();
+  });
+  bindBtn('btnTRun', () => {
+    touchInput.run = !touchInput.run;
+    $('btnTRun').classList.toggle('on', touchInput.run);
+  });
+  bindBtn('btnTFlash', () => { if(gameState === 'playing' && player) player.setFlash(!player.flashlightOn); });
+  bindBtn('btnTInv', () => {
+    if(gameState === 'playing') openInventory();
+    else if(gameState === 'inventory') closeInventory();
+  });
+  bindBtn('btnTPause', () => { if(gameState === 'playing') pauseGame(); });
+  /* En pantallas tactiles, tocar la nota o el dialogo lo avanza */
+  $('noteScreen').addEventListener('touchstart', e => { e.preventDefault(); hideOverlay(); }, { passive:false });
+  $('dialogBox').addEventListener('touchstart', e => { e.preventDefault(); hideOverlay(); }, { passive:false });
+})();
 
 /* ============================================================
    Inventario en pausa de juego
