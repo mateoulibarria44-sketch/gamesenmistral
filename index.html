@@ -1,0 +1,3272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backrooms: Escape</title>
+<style>
+/* ============================================================
+   BACKROOMS: ESCAPE - Interfaz (sin emojis en ningun texto)
+   ============================================================ */
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { width:100%; height:100%; overflow:hidden; background:#000; }
+body { font-family:"Courier New", Courier, monospace; color:#cfc6a8; user-select:none; }
+canvas { display:block; }
+.hidden { display:none !important; }
+
+/* Capas de efecto */
+#fade { position:fixed; inset:0; background:#000; opacity:1; pointer-events:none; z-index:60; transition:opacity .45s linear; }
+#redVignette { position:fixed; inset:0; pointer-events:none; z-index:40; opacity:0;
+  background:radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(120,0,0,.6) 100%); }
+#damageFlash { position:fixed; inset:0; pointer-events:none; z-index:41; opacity:0; background:rgba(140,10,10,.45); }
+#distortOverlay { position:fixed; inset:0; pointer-events:none; z-index:42; opacity:0;
+  background:repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 2px, rgba(0,0,0,0) 2px 4px); mix-blend-mode:screen; }
+#darkVignette { position:fixed; inset:0; pointer-events:none; z-index:39; opacity:.85;
+  background:radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(0,0,0,.8) 100%); }
+
+/* HUD */
+#hud { position:fixed; inset:0; pointer-events:none; z-index:30; }
+#crosshair { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px;
+  border:1px solid rgba(220,210,170,.7); transform:rotate(45deg); }
+#interact { position:absolute; left:50%; top:58%; transform:translateX(-50%); font-size:15px;
+  color:#e8dfb8; text-shadow:0 0 6px #000; letter-spacing:1px; }
+#levelname { position:absolute; top:18px; left:50%; transform:translateX(-50%); font-size:14px;
+  letter-spacing:4px; color:#b9ae86; text-shadow:0 0 8px #000; opacity:.85; }
+#levelBanner { position:absolute; top:36%; width:100%; text-align:center; font-size:26px; letter-spacing:8px;
+  color:#d8cfa6; text-shadow:0 0 14px #000; opacity:0; transition:opacity 1s; }
+#storyText { position:absolute; bottom:15%; left:10%; right:10%; text-align:center; font-size:16px;
+  font-style:italic; color:#cfc09a; text-shadow:0 0 8px #000; opacity:0; transition:opacity 1.2s; line-height:1.6; }
+#msgCenter { position:absolute; top:55%; width:100%; text-align:center; font-size:15px; color:#d05050;
+  text-shadow:0 0 8px #000; opacity:0; transition:opacity .3s; letter-spacing:2px; }
+.barwrap { position:absolute; left:24px; width:190px; height:10px; background:rgba(0,0,0,.65);
+  border:1px solid #57503a; }
+.barwrap .bar { height:100%; transition:width .15s linear; }
+#staminaWrap { bottom:34px; } #staminaBar { background:#7d8f4a; width:100%; }
+#healthWrap  { bottom:58px; } #healthBar  { background:#a03030; width:100%; }
+#batteryWrap { bottom:10px; } #batteryBar  { background:#b09a3a; width:0%; }
+.barlabel { position:absolute; left:24px; font-size:10px; letter-spacing:2px; color:#9a9070; text-shadow:0 0 4px #000; }
+#labStam { bottom:47px; } #labHealth { bottom:71px; } #labBatt { bottom:23px; }
+
+/* Pantallas de menu */
+.screen { position:fixed; inset:0; z-index:70; background:#050403; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; text-align:center; }
+#titleScreen { background:#070604; }
+#titleScreen h1 { font-size:54px; letter-spacing:14px; color:#d6c98e; margin-bottom:6px; font-weight:normal;
+  animation:titleflicker 4s infinite; }
+#titleScreen .sub { font-size:13px; letter-spacing:6px; color:#6d6549; margin-bottom:48px; }
+@keyframes titleflicker {
+  0%,100% { opacity:1; } 92% { opacity:1; } 93% { opacity:.35; } 94% { opacity:1; }
+  96% { opacity:.5; } 97% { opacity:1; } 98% { opacity:.3; } 99% { opacity:1; }
+}
+.mbtn { display:block; width:280px; margin:9px auto; padding:12px 0; background:transparent;
+  border:1px solid #4a4330; color:#b8ad82; font-family:inherit; font-size:16px; letter-spacing:5px;
+  cursor:pointer; transition:all .2s; }
+.mbtn:hover { background:#1a170e; color:#e8dca6; border-color:#7a6f4c; }
+.panelbox { background:#0b0906; border:1px solid #3a3423; padding:34px 44px; max-width:540px; }
+.panelbox h2 { font-size:20px; letter-spacing:8px; color:#c9bc86; margin-bottom:26px; font-weight:normal; }
+.optrow { display:flex; align-items:center; justify-content:space-between; margin:16px 0; gap:20px; }
+.optrow label { font-size:13px; letter-spacing:2px; color:#9a9070; }
+.optrow input[type=range] { width:200px; accent-color:#8a7d4e; }
+.optrow select { background:#14110a; color:#c9bc86; border:1px solid #4a4330; padding:5px 10px;
+  font-family:inherit; letter-spacing:2px; }
+#credits .panelbox p { font-size:13px; line-height:2; color:#8f866a; letter-spacing:1px; }
+#credits .panelbox h3 { font-size:14px; letter-spacing:4px; color:#b5a878; margin:18px 0 6px; font-weight:normal; }
+
+/* Pausa, game over, final */
+#pauseScreen { background:rgba(2,2,1,.82); }
+#gameoverScreen { background:#0a0202; }
+#gameoverScreen h1 { font-size:40px; letter-spacing:12px; color:#8e2b2b; margin-bottom:18px; font-weight:normal; }
+#gameoverScreen p { font-size:14px; color:#7a6f52; letter-spacing:2px; margin-bottom:34px; line-height:1.8; }
+#endingScreen { background:#e9e6da; }
+#endingScreen h1 { font-size:34px; letter-spacing:10px; color:#3a3628; margin-bottom:24px; font-weight:normal; }
+#endingScreen p { font-size:15px; color:#55503e; line-height:2; max-width:640px; font-style:italic; }
+
+/* Inventario */
+#inventoryScreen { position:fixed; inset:0; z-index:65; background:rgba(3,3,2,.88); display:flex;
+  flex-direction:column; align-items:center; justify-content:center; }
+#inventoryScreen h2 { font-size:18px; letter-spacing:8px; color:#c9bc86; margin-bottom:22px; font-weight:normal; }
+#invGrid { display:grid; grid-template-columns:repeat(5, 108px); grid-template-rows:repeat(3, 96px); gap:10px; }
+.invslot { background:#0e0c07; border:1px solid #3c3626; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:6px; cursor:pointer; }
+.invslot:hover { border-color:#7a6f4c; }
+.invslot.selected { border-color:#c9bc86; background:#171307; }
+.invslot .iname { font-size:10px; letter-spacing:1px; color:#b5a878; text-align:center; padding:0 4px; }
+#invActions { margin-top:20px; display:flex; gap:14px; }
+#invHint { margin-top:14px; font-size:11px; color:#6d6549; letter-spacing:1px; max-width:620px; text-align:center; line-height:1.7; }
+#invDetail { margin-top:8px; font-size:12px; color:#9a9070; letter-spacing:1px; min-height:16px; }
+
+/* Nota y dialogo */
+#noteScreen { position:fixed; inset:0; z-index:66; background:rgba(2,2,1,.9); display:flex;
+  align-items:center; justify-content:center; }
+#notePaper { background:#d8cfae; color:#33301f; max-width:520px; padding:44px 40px; font-size:14px;
+  line-height:1.9; box-shadow:0 0 40px #000; white-space:pre-wrap; font-style:italic; }
+#noteClose { margin-top:26px; text-align:center; font-size:11px; letter-spacing:2px; color:#7a7256; }
+#dialogBox { position:fixed; left:50%; bottom:70px; transform:translateX(-50%); z-index:66; width:640px;
+  background:rgba(8,7,4,.94); border:1px solid #4a4330; padding:20px 26px; }
+#dialogName { font-size:12px; letter-spacing:4px; color:#b09a3a; margin-bottom:10px; }
+#dialogText { font-size:14px; color:#cfc6a8; line-height:1.7; min-height:44px; }
+#dialogNext { text-align:right; font-size:10px; letter-spacing:2px; color:#6d6549; margin-top:8px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+<div id="darkVignette"></div>
+<div id="redVignette"></div>
+<div id="damageFlash"></div>
+<div id="distortOverlay"></div>
+<div id="fade"></div>
+
+<div id="hud" class="hidden">
+  <div id="crosshair"></div>
+  <div id="interact"></div>
+  <div id="levelname"></div>
+  <div id="levelBanner"></div>
+  <div id="storyText"></div>
+  <div id="msgCenter"></div>
+  <div class="barwrap" id="staminaWrap"><div class="bar" id="staminaBar"></div></div>
+  <div class="barwrap" id="healthWrap"><div class="bar" id="healthBar"></div></div>
+  <div class="barwrap" id="batteryWrap"><div class="bar" id="batteryBar"></div></div>
+  <div class="barlabel" id="labStam">RESISTENCIA</div>
+  <div class="barlabel" id="labHealth">SALUD</div>
+  <div class="barlabel" id="labBatt">LINTERNA</div>
+</div>
+
+<div id="titleScreen" class="screen">
+  <h1>BACKROOMS</h1>
+  <div class="sub">ESCAPE</div>
+  <button class="mbtn" id="btnPlay">JUGAR</button>
+  <button class="mbtn" id="btnContinue" style="display:none">CONTINUAR PARTIDA</button>
+  <button class="mbtn" id="btnOptions">OPCIONES</button>
+  <button class="mbtn" id="btnCredits">CREDITOS</button>
+</div>
+
+<div id="optionsScreen" class="screen hidden">
+  <div class="panelbox">
+    <h2>OPCIONES</h2>
+    <div class="optrow"><label>VOLUMEN DE MUSICA</label><input type="range" id="optMusic" min="0" max="100" value="60"></div>
+    <div class="optrow"><label>VOLUMEN DE EFECTOS</label><input type="range" id="optSfx" min="0" max="100" value="80"></div>
+    <div class="optrow"><label>SENSIBILIDAD DEL RATON</label><input type="range" id="optSens" min="20" max="200" value="100"></div>
+    <div class="optrow"><label>CALIDAD GRAFICA</label>
+      <select id="optQuality"><option value="baja">BAJA</option><option value="media">MEDIA</option><option value="alta">ALTA</option></select>
+    </div>
+    <button class="mbtn" id="btnOptBack" style="margin-top:26px">VOLVER</button>
+  </div>
+</div>
+
+<div id="credits" class="screen hidden">
+  <div class="panelbox">
+    <h2>CREDITOS</h2>
+    <h3>BACKROOMS: ESCAPE</h3>
+    <p>Un juego de terror en primera persona.</p>
+    <h3>TECNOLOGIAS</h3>
+    <p>Three.js (renderizado 3D)<br>Web Audio API (sonido y audio espacial sintetizados en tiempo real)<br>JavaScript puro en un unico archivo HTML</p>
+    <h3>DISENO Y PROGRAMACION</h3>
+    <p>Niveles procedurales con semilla fija, modelos low poly construidos con triangulos y sombreado plano, audio espacial posicional.</p>
+    <button class="mbtn" id="btnCredBack" style="margin-top:26px">VOLVER</button>
+  </div>
+</div>
+
+<div id="pauseScreen" class="screen hidden">
+  <div class="panelbox">
+    <h2>PAUSA</h2>
+    <button class="mbtn" id="btnResume">CONTINUAR</button>
+    <button class="mbtn" id="btnPauseOptions">OPCIONES</button>
+    <button class="mbtn" id="btnQuitMenu">SALIR AL MENU</button>
+  </div>
+</div>
+
+<div id="gameoverScreen" class="screen hidden">
+  <h1>FIN</h1>
+  <p id="gameoverText"></p>
+  <button class="mbtn" id="btnRetry">REINTENTAR</button>
+  <button class="mbtn" id="btnGoMenu">MENU PRINCIPAL</button>
+</div>
+
+<div id="endingScreen" class="screen hidden">
+  <h1>ESCAPE</h1>
+  <p id="endingText"></p>
+  <button class="mbtn" id="btnEndMenu" style="border-color:#8a8468;color:#55503e;margin-top:36px">MENU PRINCIPAL</button>
+</div>
+
+<div id="inventoryScreen" class="hidden">
+  <h2>INVENTARIO</h2>
+  <div id="invGrid"></div>
+  <div id="invDetail"></div>
+  <div id="invActions">
+    <button class="mbtn" id="btnInvUse" style="width:150px">USAR</button>
+    <button class="mbtn" id="btnInvDrop" style="width:150px">SOLTAR</button>
+    <button class="mbtn" id="btnInvCombine" style="width:170px">COMBINAR</button>
+    <button class="mbtn" id="btnInvClose" style="width:150px">CERRAR</button>
+  </div>
+  <div id="invHint">Selecciona un objeto. COMBINAR une el objeto seleccionado con el siguiente que elijas: por ejemplo, una bateria con la linterna la recarga. Tab o I para cerrar.</div>
+</div>
+
+<div id="noteScreen" class="hidden">
+  <div id="notePaper"><span id="noteBody"></span><div id="noteClose">[ E PARA CERRAR ]</div></div>
+</div>
+
+<div id="dialogBox" class="hidden">
+  <div id="dialogName"></div>
+  <div id="dialogText"></div>
+  <div id="dialogNext">[ E PARA CONTINUAR ]</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   CONFIG global del juego (parametros ajustables)
+   ============================================================ */
+const CONFIG = {
+  cellSize: 4, wallHeight: 3.2, eyeHeight: 1.62, playerRadius: 0.42,
+  walkSpeed: 3.4, runSpeed: 6.2, staminaDrain: 22, staminaRegen: 14,
+  batteryDrain: 1.6, gravity: 0,
+  interactDistance: 2.4, monsterDamage: 12, monsterKillDist: 1.15,
+  fearRange: 16, pitchLimit: Math.PI/2 - 0.05,
+  saveKey: 'backrooms_escape_save_v2', optsKey: 'backrooms_escape_opts_v2',
+  maxLights: { baja:3, media:6, alta:10 },
+  furnPerRoom: { baja:2, media:3, alta:5 },
+  shadows: { baja:false, media:false, alta:true },
+  pixelRatioCap: 2
+};
+
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => v<a?a:(v>b?b:v);
+const lerp = (a,b,t) => a+(b-a)*t;
+const dist2d = (ax,az,bx,bz) => Math.hypot(ax-bx, az-bz);
+
+function mulberry32(seed){
+  let t = seed >>> 0;
+  return function(){
+    t += 0x6D2B79F5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* Ajustes persistentes del jugador */
+const settings = { music:0.6, sfx:0.8, sens:1.0, quality:'media' };
+function loadSettings(){
+  try{ const raw = localStorage.getItem(CONFIG.optsKey); if(raw) Object.assign(settings, JSON.parse(raw)); }catch(e){}
+}
+function saveSettings(){ try{ localStorage.setItem(CONFIG.optsKey, JSON.stringify(settings)); }catch(e){} }
+function loadProgress(){
+  try{
+    const raw = localStorage.getItem(CONFIG.saveKey);
+    if(raw){ const p = JSON.parse(raw); if(typeof p.level === 'number') return p; }
+  }catch(e){}
+  return null;
+}
+function saveProgress(level){ try{ localStorage.setItem(CONFIG.saveKey, JSON.stringify({ level })); }catch(e){} }
+function clearProgress(){ try{ localStorage.removeItem(CONFIG.saveKey); }catch(e){} }
+
+/* ============================================================
+   SpatialSoundEngine: audio espacial 3D y sintesis procedural.
+   - Listener sincronizado con la camara.
+   - PannerNode con modelo de distancia para sonidos del mundo.
+   - Compressor maestro, capas de musica dinamica y detune organico.
+   ============================================================ */
+class SpatialSoundEngine {
+  constructor(){
+    this.ctx = null;
+    this.ready = false;
+  }
+  init(){
+    if(this.ready) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    this.ctx = new AC();
+    this.compressor = this.ctx.createDynamicsCompressor();
+    this.compressor.threshold.value = -18;
+    this.compressor.knee.value = 24;
+    this.compressor.ratio.value = 6;
+    this.compressor.connect(this.ctx.destination);
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 1;
+    this.master.connect(this.compressor);
+    this.musicBus = this.ctx.createGain();
+    this.musicBus.gain.value = settings.music;
+    this.musicBus.connect(this.master);
+    this.sfxBus = this.ctx.createGain();
+    this.sfxBus.gain.value = settings.sfx;
+    this.sfxBus.connect(this.master);
+    this.listener = this.ctx.listener;
+    const len = this.ctx.sampleRate * 2;
+    this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+    this._buildMusicLayers();
+    this.ready = true;
+  }
+  resume(){ if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  setVolumes(){
+    if(!this.ready) return;
+    this.musicBus.gain.value = settings.music;
+    this.sfxBus.gain.value = settings.sfx;
+  }
+  updateListener(camera){
+    if(!this.ready) return;
+    const p = new THREE.Vector3(), q = new THREE.Quaternion();
+    camera.getWorldPosition(p);
+    camera.getWorldQuaternion(q);
+    const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(q);
+    const up = new THREE.Vector3(0,1,0).applyQuaternion(q);
+    const t = this.ctx.currentTime;
+    if(this.listener.positionX){
+      this.listener.positionX.setTargetAtTime(p.x, t, 0.05);
+      this.listener.positionY.setTargetAtTime(p.y, t, 0.05);
+      this.listener.positionZ.setTargetAtTime(p.z, t, 0.05);
+      this.listener.forwardX.setTargetAtTime(fwd.x, t, 0.05);
+      this.listener.forwardY.setTargetAtTime(fwd.y, t, 0.05);
+      this.listener.forwardZ.setTargetAtTime(fwd.z, t, 0.05);
+      this.listener.upX.setTargetAtTime(up.x, t, 0.05);
+      this.listener.upY.setTargetAtTime(up.y, t, 0.05);
+      this.listener.upZ.setTargetAtTime(up.z, t, 0.05);
+    } else {
+      this.listener.setPosition(p.x, p.y, p.z);
+      this.listener.setOrientation(fwd.x, fwd.y, fwd.z, up.x, up.y, up.z);
+    }
+  }
+  /* Nodo posicional: sonido 3D que se atenua y panea con la distancia */
+  makePanner(x, y, z){
+    const p = this.ctx.createPanner();
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance = 2;
+    p.maxDistance = 40;
+    p.rolloffFactor = 1.4;
+    if(p.positionX){
+      p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z;
+    } else {
+      p.setPosition(x, y, z);
+    }
+    p.connect(this.sfxBus);
+    return p;
+  }
+  movePanner(p, x, y, z){
+    if(!p) return;
+    if(p.positionX){
+      p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z;
+    } else {
+      p.setPosition(x, y, z);
+    }
+  }
+  env(g, t0, attack, peak, decay){
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay);
+  }
+  noiseSource(loop){
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = !!loop;
+    return src;
+  }
+  /* Sintesis con variacion organica de tono (detune) */
+  blip(freq, dur, vol, type, panner, detune){
+    if(!this.ready) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = type || 'square';
+    o.frequency.value = freq;
+    o.detune.value = (detune !== undefined ? detune : (Math.random()*100 - 50));
+    const g = this.ctx.createGain();
+    this.env(g, t, 0.01, vol, dur);
+    o.connect(g);
+    g.connect(panner || this.sfxBus);
+    o.start(t); o.stop(t + dur + 0.15);
+  }
+  noiseHit(filterType, freq, dur, vol, panner, playbackRate){
+    if(!this.ready) return;
+    const t = this.ctx.currentTime;
+    const src = this.noiseSource(false);
+    const f = this.ctx.createBiquadFilter();
+    f.type = filterType; f.frequency.value = freq;
+    const g = this.ctx.createGain();
+    this.env(g, t, 0.006, vol, dur);
+    src.playbackRate.value = playbackRate || 1;
+    src.connect(f); f.connect(g); g.connect(panner || this.sfxBus);
+    src.start(t); src.stop(t + dur + 0.1);
+  }
+
+  /* --- Pasos por superficie con leve variacion de tono --- */
+  footstep(surface, running){
+    if(!this.ready) return;
+    const det = () => Math.random()*60 - 30;
+    const vol = running ? 0.13 : 0.085;
+    if(surface === 'carpet'){ this.noiseHit('lowpass', 240 + det(), 0.12, vol*0.7); }
+    else if(surface === 'tile'){ this.noiseHit('bandpass', 1900 + det()*4, 0.09, vol, null, 1); this.blip(950, 0.07, 0.04, 'sine', null, det()); }
+    else if(surface === 'asphalt'){ this.noiseHit('lowpass', 900 + det(), 0.1, vol); this.blip(150, 0.07, 0.045, 'sine', null, det()); }
+    else if(surface === 'grass'){ this.noiseHit('lowpass', 500 + det(), 0.13, vol*0.6); }
+    else if(surface === 'water'){ this.noiseHit('bandpass', 800 + det()*2, 0.16, vol*1.2); }
+    else if(surface === 'wood'){ this.noiseHit('bandpass', 650 + det()*2, 0.1, vol, null, 1); }
+    else if(surface === 'metal'){ this.noiseHit('highpass', 1200 + det()*3, 0.09, vol*0.9); }
+    else { this.noiseHit('lowpass', 700 + det(), 0.1, vol); }
+  }
+
+  /* --- Zumbido fluorescente continuo --- */
+  startHum(){
+    if(!this.ready || this.humOsc) return;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth'; o.frequency.value = 120;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 420;
+    const g = this.ctx.createGain();
+    g.gain.value = 0.014;
+    const lfo = this.ctx.createOscillator();
+    lfo.frequency.value = 0.3;
+    const lg = this.ctx.createGain(); lg.gain.value = 0.006;
+    lfo.connect(lg); lg.connect(g.gain);
+    o.connect(f); f.connect(g); g.connect(this.sfxBus);
+    o.start(); lfo.start();
+    this.humOsc = o; this.humGain = g; this.humLfo = lfo;
+  }
+  stopHum(){
+    if(this.humOsc){ try{ this.humOsc.stop(); this.humLfo.stop(); }catch(e){} }
+    this.humOsc = null; this.humGain = null; this.humLfo = null;
+  }
+  humStutter(){
+    if(!this.humGain) return;
+    const t = this.ctx.currentTime;
+    const g = this.humGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0.0001, t);
+    for(let i=0;i<5;i++) g.setValueAtTime(Math.random() < 0.5 ? 0.0001 : 0.03, t + i*0.06);
+    g.setValueAtTime(0.014, t + 0.36);
+  }
+
+  /* --- Musica dinamica por capas: bajo, atmosfera y pulso de peligro --- */
+  _buildMusicLayers(){
+    this.layers = {};
+    const mkLayer = (freqs, type, filterFreq, base) => {
+      const g = this.ctx.createGain();
+      g.gain.value = 0;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = filterFreq;
+      f.connect(g); g.connect(this.musicBus);
+      const oscs = freqs.map(fr => {
+        const o = this.ctx.createOscillator();
+        o.type = type; o.frequency.value = fr;
+        o.connect(f); o.start();
+        return o;
+      });
+      return { gain:g, oscs, base };
+    };
+    this.layers.bass = mkLayer([46, 46.4], 'sawtooth', 220, 0.02);
+    this.layers.atmo = mkLayer([92, 138.2], 'triangle', 500, 0.012);
+    this.layers.pulse = mkLayer([23, 23.2, 69], 'sawtooth', 300, 0.05);
+  }
+  setDanger(level){
+    if(!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.layers.bass.gain.gain.setTargetAtTime(0.012 + level*0.02, t, 1.2);
+    this.layers.atmo.gain.gain.setTargetAtTime(0.008 + level*0.015, t, 1.5);
+    this.layers.pulse.gain.gain.setTargetAtTime(level*0.06, t, 0.6);
+    this.layers.pulse.oscs.forEach(o => { o.detune.setTargetAtTime(level*40, t, 0.5); });
+  }
+
+  /* --- Viento y pajaros del vecindario --- */
+  startWind(){
+    if(!this.ready || this.windNode) return;
+    const src = this.noiseSource(true);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 280;
+    const g = this.ctx.createGain(); g.gain.value = 0.05;
+    const lfo = this.ctx.createOscillator();
+    lfo.frequency.value = 0.13;
+    const lg = this.ctx.createGain(); lg.gain.value = 0.022;
+    lfo.connect(lg); lg.connect(g.gain);
+    src.connect(f); f.connect(g); g.connect(this.sfxBus);
+    src.start(); lfo.start();
+    this.windNode = src; this.windLfo = lfo;
+  }
+  stopWind(){ if(this.windNode){ try{ this.windNode.stop(); this.windLfo.stop(); }catch(e){} this.windNode = null; } }
+  birdCall(){
+    if(!this.ready) return;
+    const t = this.ctx.currentTime;
+    const base = 1800 + Math.random()*900;
+    for(let i=0;i<3;i++){
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      const g = this.ctx.createGain();
+      o.frequency.setValueAtTime(base + Math.random()*300, t + i*0.14);
+      o.frequency.exponentialRampToValueAtTime(base*1.4, t + i*0.14 + 0.07);
+      this.env(g, t + i*0.14, 0.01, 0.02, 0.09);
+      o.connect(g); g.connect(this.sfxBus);
+      o.start(t + i*0.14); o.stop(t + i*0.14 + 0.12);
+    }
+  }
+
+  /* --- Latidos y respiracion del jugador segun el miedo --- */
+  heartbeat(fear, dt){
+    if(!this.ready || fear <= 0.05) return;
+    this._heartT = (this._heartT || 0) - dt * (0.9 + fear*2.4);
+    if(this._heartT <= 0){
+      this._heartT = 1;
+      const t = this.ctx.currentTime;
+      const thump = (delay, vol) => {
+        const o = this.ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(58, t+delay);
+        o.frequency.exponentialRampToValueAtTime(38, t+delay+0.12);
+        const g = this.ctx.createGain();
+        this.env(g, t+delay, 0.008, vol, 0.14);
+        o.connect(g); g.connect(this.sfxBus);
+        o.start(t+delay); o.stop(t+delay+0.2);
+      };
+      thump(0, 0.1 + fear*0.16);
+      thump(0.16, 0.06 + fear*0.1);
+    }
+  }
+  breathing(fear, dt){
+    if(!this.ready || fear < 0.25) return;
+    this._breathT = (this._breathT || 0) - dt * (0.5 + fear*1.2);
+    if(this._breathT <= 0){
+      this._breathT = 1;
+      const t = this.ctx.currentTime;
+      const src = this.noiseSource(false);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 600; f.Q.value = 0.7;
+      const g = this.ctx.createGain();
+      this.env(g, t, 0.22, 0.012 + fear*0.02, 0.5);
+      src.connect(f); f.connect(g); g.connect(this.sfxBus);
+      src.start(t); src.stop(t+0.9);
+    }
+  }
+
+  /* --- Efectos puntuales --- */
+  pickup(){ this.blip(660, 0.08, 0.06, 'triangle'); this.blip(880, 0.1, 0.05, 'triangle'); }
+  drop(){ this.blip(180, 0.12, 0.07, 'triangle'); }
+  drawer(){ this.blip(120, 0.18, 0.05, 'sawtooth'); }
+  door(open){
+    if(!this.ready) return;
+    this.noiseHit('bandpass', open?420:300, 0.45, 0.09, null, 0.5);
+    this.blip(open?210:160, 0.2, 0.04, 'sawtooth');
+  }
+  fall(){
+    if(!this.ready) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(500, t);
+    o.frequency.exponentialRampToValueAtTime(60, t+0.7);
+    const g = this.ctx.createGain();
+    this.env(g, t, 0.02, 0.16, 0.7);
+    o.connect(g); g.connect(this.sfxBus);
+    o.start(t); o.stop(t+0.85);
+  }
+  whoosh(){
+    if(!this.ready) return;
+    const t = this.ctx.currentTime;
+    const src = this.noiseSource(false);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.Q.value = 1;
+    f.frequency.setValueAtTime(200, t);
+    f.frequency.exponentialRampToValueAtTime(2400, t+0.5);
+    const g = this.ctx.createGain();
+    this.env(g, t, 0.1, 0.14, 0.5);
+    src.connect(f); f.connect(g); g.connect(this.sfxBus);
+    src.start(t); src.stop(t+0.7);
+  }
+  distortionSweep(){
+    if(!this.ready) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(1400, t+1.6);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.Q.value = 4;
+    f.frequency.setValueAtTime(300, t);
+    f.frequency.exponentialRampToValueAtTime(3000, t+1.6);
+    const g = this.ctx.createGain();
+    this.env(g, t, 0.4, 0.2, 1.4);
+    o.connect(f); f.connect(g); g.connect(this.sfxBus);
+    o.start(t); o.stop(t+2);
+  }
+  damage(){
+    if(!this.ready) return;
+    this.blip(90, 0.25, 0.2, 'sawtooth');
+    this.noiseHit('lowpass', 350, 0.3, 0.18);
+  }
+  heal(){ this.blip(520, 0.12, 0.05, 'sine'); this.blip(700, 0.14, 0.05, 'sine'); }
+  flare(){ this.noiseHit('highpass', 2500, 2.2, 0.1); }
+  npcVoice(){
+    if(!this.ready) return;
+    const t = this.ctx.currentTime;
+    const base = 160 + Math.random()*70;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(base, t);
+    o.frequency.linearRampToValueAtTime(base*1.15, t+0.15);
+    o.frequency.linearRampToValueAtTime(base*0.95, t+0.3);
+    const g = this.ctx.createGain();
+    this.env(g, t, 0.05, 0.05, 0.35);
+    o.connect(g); g.connect(this.sfxBus);
+    o.start(t); o.stop(t+0.5);
+  }
+  /* Sonido de monstruo en un panner 3D (volumen y paneo por distancia) */
+  monster(kind, x, y, z){
+    if(!this.ready) return;
+    const p = this.makePanner(x, y, z);
+    if(kind === 'mimo'){ this.blip(300, 0.5, 0.55, 'square', p); }
+    else if(kind === 'estirado'){ this.blip(55, 1.4, 0.5, 'sawtooth', p); }
+    else if(kind === 'susurro'){ this.noiseHit('bandpass', 2200, 0.9, 0.3, p, 0.8); }
+    else if(kind === 'enjambre'){
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 95;
+      const lfo = this.ctx.createOscillator(); lfo.frequency.value = 26;
+      const lg = this.ctx.createGain(); lg.gain.value = 40;
+      lfo.connect(lg); lg.connect(o.frequency);
+      const g = this.ctx.createGain(); this.env(g, t, 0.1, 0.4, 0.8);
+      o.connect(g); g.connect(p);
+      o.start(t); lfo.start(t); o.stop(t+1); lfo.stop(t+1);
+    }
+    else if(kind === 'vigia'){ this.blip(700, 0.3, 0.5, 'triangle', p); }
+    else if(kind === 'eco'){ this.noiseHit('lowpass', 500, 0.12, 0.5, p); }
+  }
+}
+const Audio3D = new SpatialSoundEngine();
+
+/* ============================================================
+   Fabrica de geometria low poly: SOLO triangulos explicitos.
+   Prohibido BoxGeometry/SphereGeometry/CylinderGeometry/etc.
+   Cada mesh es un BufferGeometry de triangulos en sopa plana
+   (no indexada), con computeVertexNormals para aristas vivas
+   y flatShading + vertexColors opcionales para facetas.
+   ============================================================ */
+function triGeom(tris, color, jitter){
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tris), 3));
+  if(jitter){
+    const base = new THREE.Color(color);
+    const col = new Float32Array(tris.length);
+    for(let v=0; v<tris.length; v+=9){
+      const f = 0.88 + Math.random()*0.24;
+      for(let k=0;k<9;k+=3){
+        col[v+k] = clamp(base.r*f, 0, 1);
+        col[v+k+1] = clamp(base.g*f, 0, 1);
+        col[v+k+2] = clamp(base.b*f, 0, 1);
+      }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function matFlat(color, opts){
+  const m = new THREE.MeshStandardMaterial({
+    color, flatShading:true, roughness:0.92, metalness:0.02
+  });
+  if(opts) Object.assign(m, opts);
+  return m;
+}
+function meshT(tris, color, opts, jitter){
+  const m = new THREE.Mesh(triGeom(tris, color, jitter), matFlat(color, opts));
+  if(jitter) m.material.vertexColors = true;
+  return m;
+}
+/* Caja de 12 triangulos centrada en (x,y,z) */
+function boxTris(x,y,z, w,h,d){
+  const x0=x-w/2, x1=x+w/2, y0=y-h/2, y1=y+h/2, z0=z-d/2, z1=z+d/2;
+  const T=[];
+  const quad=(a,b,c,d2)=>{ T.push(...a,...b,...c, ...a,...c,...d2); };
+  quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]);
+  quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]);
+  quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]);
+  quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]);
+  quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]);
+  quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]);
+  return T;
+}
+/* Cilindro facetado con n lados */
+function cylTris(x,y,z, rBot,rTop,h, seg, capBottom, capTop){
+  const T=[];
+  for(let i=0;i<seg;i++){
+    const a0=(i/seg)*Math.PI*2, a1=((i+1)/seg)*Math.PI*2;
+    const b0=[x+Math.cos(a0)*rBot, y-h/2, z+Math.sin(a0)*rBot];
+    const b1=[x+Math.cos(a1)*rBot, y-h/2, z+Math.sin(a1)*rBot];
+    const t0=[x+Math.cos(a0)*rTop, y+h/2, z+Math.sin(a0)*rTop];
+    const t1=[x+Math.cos(a1)*rTop, y+h/2, z+Math.sin(a1)*rTop];
+    T.push(...b0,...b1,...t1, ...b0,...t1,...t0);
+    if(capBottom){
+      const cb=[x, y-h/2, z];
+      T.push(...cb,...b1,...b0);
+    }
+    if(capTop){
+      const ct=[x, y+h/2, z];
+      T.push(...ct,...t0,...t1);
+    }
+  }
+  return T;
+}
+function coneTris(x,y,z, r,h, seg){
+  const T=[];
+  for(let i=0;i<seg;i++){
+    const a0=(i/seg)*Math.PI*2, a1=((i+1)/seg)*Math.PI*2;
+    const b0=[x+Math.cos(a0)*r, y, z+Math.sin(a0)*r];
+    const b1=[x+Math.cos(a1)*r, y, z+Math.sin(a1)*r];
+    T.push(...b0,...b1,[x,y+h,z]);
+    T.push([x,y,z],...b1,...b0);
+  }
+  return T;
+}
+function sphTris(x,y,z, r, latSeg, lonSeg){
+  const T=[];
+  const pt=(la,lo)=>{
+    la=(la/Math.PI-0.5)*Math.PI;
+    return [x+r*Math.cos(la)*Math.cos(lo), y+r*Math.sin(la), z+r*Math.cos(la)*Math.sin(lo)];
+  };
+  for(let i=0;i<latSeg;i++){
+    for(let j=0;j<lonSeg;j++){
+      const p0=pt(i,j), p1=pt(i+1,j), p2=pt(i+1,j+1), p3=pt(i,j+1);
+      T.push(...p0,...p1,...p2, ...p0,...p2,...p3);
+    }
+  }
+  return T;
+}
+function planeTrisY(x,y,z, w,d, up){
+  const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2;
+  return up
+    ? [x0,y,z0, x0,y,z1, x1,y,z1,  x0,y,z0, x1,y,z1, x1,y,z0]
+    : [x0,y,z0, x1,y,z0, x1,y,z1,  x0,y,z0, x1,y,z1, x0,y,z1];
+}
+function stairGroup(steps, w, colorA, colorB){
+  const grp = new THREE.Group();
+  for(let i=0;i<steps;i++){
+    const y = 0.18*(i+1);
+    grp.add(meshT(boxTris(0, y-0.09, -0.28*i, w, 0.18, 0.55), i%2 ? colorA : colorB));
+  }
+  return grp;
+}
+
+/* ============================================================
+   Fabricas de muebles y props. Origen en el suelo (y=0):
+   nada flota, todo apoya en una superficie.
+   ============================================================ */
+const Furn = {
+  chair(rng, c){
+    const g = new THREE.Group();
+    const wood = c.wood || 0x6b4a2a;
+    for(const s of [[-0.18,-0.18],[0.18,-0.18],[-0.18,0.18],[0.18,0.18]])
+      g.add(meshT(boxTris(s[0],0.22,s[1],0.06,0.44,0.06), wood, null, true));
+    g.add(meshT(boxTris(0,0.46,0,0.44,0.05,0.44), c.seat || 0x7a5c34));
+    g.add(meshT(boxTris(0,0.75,-0.2,0.44,0.55,0.05), c.seat || 0x7a5c34));
+    return g;
+  },
+  table(rng, c){
+    const g = new THREE.Group();
+    const h = c.h || 0.75, w = c.w || 1.4, d = c.d || 0.9;
+    g.add(meshT(boxTris(0,h,0, w,0.07,d), c.top || 0x7a5c34));
+    for(const s of [[-w/2+0.1,-d/2+0.1],[w/2-0.1,-d/2+0.1],[-w/2+0.1,d/2-0.1],[w/2-0.1,d/2-0.1]])
+      g.add(meshT(boxTris(s[0],h/2,s[1],0.09,h,0.09), c.leg || 0x54381e));
+    return g;
+  },
+  desk(rng){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.74,0,1.6,0.06,0.8), 0x8a6a3c));
+    g.add(meshT(boxTris(-0.7,0.37,0,0.16,0.74,0.76), 0x4f3a20));
+    g.add(meshT(boxTris(0.7,0.37,0,0.16,0.74,0.76), 0x4f3a20));
+    g.add(meshT(boxTris(0,0.5,0.3,0.6,0.45,0.06), 0x6a4e2a));
+    if(rng() < 0.6) g.add(meshT(boxTris(0,0.68,0.25,0.6,0.03,0.1), 0x3a3020));
+    return g;
+  },
+  wardrobe(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,1.1,0,1.2,2.2,0.6), c.body || 0x5f4526, null, true));
+    g.add(meshT(boxTris(-0.29,1.1,0.31,0.55,2.05,0.04), c.door || 0x73542e));
+    g.add(meshT(boxTris(0.29,1.1,0.31,0.55,2.05,0.04), c.door || 0x73542e));
+    g.add(meshT(boxTris(-0.06,1.1,0.35,0.04,0.3,0.04), 0x2a2013));
+    g.add(meshT(boxTris(0.06,1.1,0.35,0.04,0.3,0.04), 0x2a2013));
+    return g;
+  },
+  bed(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.22,0,1.1,0.44,2.1), c.frame || 0x54381e));
+    g.add(meshT(boxTris(0,0.5,0.15,1.0,0.16,1.8), c.mattress || 0x9a917c));
+    g.add(meshT(boxTris(0,0.6,-0.7,0.9,0.14,0.5), c.pillow || 0xcabfa4));
+    g.add(meshT(boxTris(0,0.56,0.25,1.02,0.08,1.2), c.blanket || 0x5a5f6e));
+    g.add(meshT(boxTris(0,0.55,-1.02,1.1,0.9,0.08), c.frame || 0x54381e));
+    return g;
+  },
+  sofa(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.3,0.1,2.0,0.42,0.85), c.body || 0x5a4a3a, null, true));
+    g.add(meshT(boxTris(0,0.62,-0.32,2.0,0.68,0.22), c.body || 0x5a4a3a));
+    g.add(meshT(boxTris(-0.92,0.55,0.1,0.16,0.5,0.85), c.body || 0x5a4a3a));
+    g.add(meshT(boxTris(0.92,0.55,0.1,0.16,0.5,0.85), c.body || 0x5a4a3a));
+    g.add(meshT(boxTris(-0.45,0.54,0.05,0.8,0.12,0.7), c.cushion || 0x6e5c48));
+    g.add(meshT(boxTris(0.45,0.54,0.05,0.8,0.12,0.7), c.cushion || 0x6e5c48));
+    return g;
+  },
+  tv(rng){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.26,0,1.1,0.5,0.5), 0x3a3630));
+    g.add(meshT(boxTris(0,1.05,0,1.3,0.85,0.12), 0x191919));
+    g.add(meshT(boxTris(0,1.05,0.07,1.18,0.72,0.02), 0x0e1a20));
+    return g;
+  },
+  shelf(rng, c){
+    const g = new THREE.Group();
+    const h = c.h || 2.2, w = c.w || 1.6, d = c.d || 0.45;
+    g.add(meshT(boxTris(0,h/2,0,w,h,d), c.body || 0x4f3a20, null, true));
+    const bookC = [0x7a2e2e, 0x2e4a7a, 0x6e6e2e, 0x5a3a6a];
+    for(let i=1;i<4;i++)
+      g.add(meshT(boxTris(0, i*h/4, d/2+0.01, w*0.9, 0.28, 0.06), bookC[i%bookC.length]));
+    return g;
+  },
+  vending(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,1.0,0,1.1,2.0,0.7), c.body || 0x8e2b2b));
+    g.add(meshT(boxTris(-0.25,1.25,0.36,0.5,1.2,0.03), 0x141c22));
+    g.add(meshT(boxTris(0.32,0.85,0.36,0.32,0.9,0.03), 0x1c1414));
+    for(let i=0;i<3;i++)
+      g.add(meshT(boxTris(-0.35+i*0.22, 1.3 + (i%2)*0.3, 0.38, 0.14, 0.2, 0.02), [0xc9a94a,0x3a7a4a,0xa04040][i]));
+    return g;
+  },
+  extinguisher(){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.32,0,0.11,0.11,0.5,6,true,true), 0xa02020));
+    g.add(meshT(cylTris(0,0.62,0,0.03,0.03,0.12,5,true,true), 0x2a2a2a));
+    g.add(meshT(boxTris(0.07,0.62,0,0.16,0.04,0.04), 0x2a2a2a));
+    return g;
+  },
+  puddle(rng, c){
+    const g = new THREE.Group();
+    const n = 5, T = [], r = 0.6 + rng()*0.5;
+    for(let i=0;i<n;i++){
+      const a0=(i/n)*Math.PI*2, a1=((i+1)/n)*Math.PI*2;
+      const rr0 = r*(0.7+rng()*0.5), rr1 = r*(0.7+rng()*0.5);
+      T.push(Math.cos(a0)*rr0, 0.012, Math.sin(a0)*rr0,
+             Math.cos(a1)*rr1, 0.012, Math.sin(a1)*rr1,
+             0, 0.012, 0);
+    }
+    g.add(meshT(T, c.color || 0x2a3a4a, { transparent:true, opacity:0.75 }));
+    return g;
+  },
+  pipe(rng, c){
+    const g = new THREE.Group();
+    const len = 2.5 + rng()*3;
+    const r = 0.1 + rng()*0.12;
+    if(rng() < 0.5){
+      const m = meshT(cylTris(0,0,0, r,r, len, 6, true, true), c.color || 0x4a4640, null, true);
+      m.rotation.z = Math.PI/2;
+      m.rotation.y = rng()*Math.PI;
+      m.position.y = 2.6;
+      g.add(m);
+    } else {
+      g.add(meshT(cylTris(0,1.5,0, r,r,3.0,6,true,true), c.color || 0x4a4640));
+    }
+    return g;
+  },
+  cardboardBox(rng, c){
+    const g = new THREE.Group();
+    const s = 0.5 + rng()*0.4;
+    g.add(meshT(boxTris(0,s/2,0,s,s,s), c.color || 0x8a6f4a, null, true));
+    g.add(meshT(boxTris(0,s,0,s*0.5,0.02,s*0.9), 0x6e5a3a));
+    return g;
+  },
+  papers(rng){
+    const g = new THREE.Group();
+    for(let i=0;i<4;i++){
+      const m = meshT(boxTris((rng()-0.5)*0.8, 0.008+i*0.004, (rng()-0.5)*0.8, 0.28,0.004,0.38), 0xcabfa4);
+      m.rotation.y = rng()*Math.PI;
+      g.add(m);
+    }
+    return g;
+  },
+  cup(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.05,0, 0.06,0.045,0.1, 6, true, false), c.color || 0xbfb49a));
+    return g;
+  },
+  plate(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.012,0, 0.14,0.16,0.024, 8, true, true), c.color || 0xd0c8b0));
+    return g;
+  },
+  sink(rng){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.42,0, 0.28,0.22,0.16, 8, true, true), 0xc8c4b8));
+    g.add(meshT(cylTris(0,0.6,0, 0.03,0.03,0.36, 5, true, true), 0x8a8a8a));
+    g.add(meshT(boxTris(0.09,0.77,0,0.22,0.03,0.03), 0x8a8a8a));
+    return g;
+  },
+  toilet(rng){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.22,0, 0.24,0.2,0.44, 8, true, true), 0xd8d4c8));
+    g.add(meshT(boxTris(0,0.62,-0.28,0.4,0.62,0.2), 0xd8d4c8));
+    g.add(meshT(boxTris(0,0.47,0.05,0.44,0.06,0.5), 0xc0bcb0));
+    return g;
+  },
+  blackboard(rng){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,1.3,0,2.2,1.2,0.08), 0x2a3a2e));
+    g.add(meshT(boxTris(0,1.3,0.06,2.0,1.0,0.02), 0x1c2a20));
+    g.add(meshT(boxTris(0,0.65,0.14,2.1,0.07,0.12), 0x54381e));
+    for(let i=0;i<3;i++){
+      const m = meshT(boxTris(-0.6+i*0.55, 1.4+(rng()-0.5)*0.3, 0.08, 0.3,0.03,0.01), 0xbfb49a);
+      m.rotation.z = (rng()-0.5)*0.2;
+      g.add(m);
+    }
+    return g;
+  },
+  schoolDesk(rng){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.62,0,0.9,0.05,0.6), 0x8a6a3c));
+    g.add(meshT(boxTris(-0.4,0.31,0,0.06,0.62,0.55), 0x3d3d40));
+    g.add(meshT(boxTris(0.4,0.31,0,0.06,0.62,0.55), 0x3d3d40));
+    g.add(meshT(boxTris(0,0.72,-0.24,0.86,0.4,0.04), 0x6e5a3a));
+    return g;
+  },
+  washer(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.45,0,0.75,0.9,0.7), c.color || 0xb8bcc0));
+    g.add(meshT(cylTris(0,0.5,0.36, 0.24,0.24,0.04, 8, false, true), 0x2a3a4a));
+    g.add(meshT(boxTris(0.22,0.82,0.36,0.2,0.08,0.02), 0x3a4048));
+    return g;
+  },
+  serverRack(rng){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,1.1,0,0.8,2.2,0.9), 0x1a1d22));
+    for(let i=0;i<5;i++){
+      g.add(meshT(boxTris(0, 0.35+i*0.4, 0.46, 0.65,0.26,0.03), 0x2e3540));
+      g.add(meshT(boxTris(-0.2, 0.35+i*0.4, 0.48, 0.05,0.05,0.02), rng()<0.5 ? 0x3aa04a : 0xa03a3a));
+    }
+    for(let i=0;i<4;i++){
+      const m = meshT(cylTris((rng()-0.5)*0.5, 0.1, 0.5, 0.015,0.015,0.4, 4, false, false), [0x2a2a3a,0x3a2a2a][i%2]);
+      m.rotation.x = Math.PI/2;
+      g.add(m);
+    }
+    return g;
+  },
+  slotMachine(rng){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.9,0,0.9,1.8,0.7), 0x5a2a2a));
+    g.add(meshT(boxTris(0,1.35,0.36,0.6,0.7,0.03), 0x14100a));
+    g.add(meshT(boxTris(0,1.75,0.2,0.7,0.14,0.4), 0xc9a94a));
+    return g;
+  },
+  rouletteTable(rng){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.42,0, 1.2,1.2,0.14, 8, true, true), 0x2a4a2e));
+    g.add(meshT(cylTris(0,0.2,0, 0.25,0.25,0.4, 6, true, true), 0x3a3020));
+    return g;
+  },
+  swingSet(rng){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(-1,1.4,0, 0.05,0.05,2.8, 5, true, true), 0x8e2b2b));
+    g.add(meshT(cylTris(1,1.4,0, 0.05,0.05,2.8, 5, true, true), 0x8e2b2b));
+    const bar = meshT(cylTris(0,2.75,0, 0.04,0.04,2.1, 5, true, true), 0x8e2b2b);
+    bar.rotation.z = Math.PI/2;
+    g.add(bar);
+    for(const s of [-0.35, 0.35]){
+      g.add(meshT(boxTris(s,1.5,0,0.03,2.4,0.03), 0x3a3a3a));
+      g.add(meshT(boxTris(s,0.35,0,0.3,0.05,0.3), 0x54381e));
+    }
+    return g;
+  },
+  slideBox(rng, c){
+    const g = new THREE.Group();
+    const m = meshT(boxTris(0,0.9,0,0.5,1.8,0.5), c.color || 0xc9a94a);
+    m.rotation.x = 0.5;
+    m.position.z = 0.8;
+    g.add(m);
+    g.add(meshT(cylTris(0,1.6,0, 0.4,0.4,1.6, 8, true, true), c.color || 0xc9a94a));
+    g.add(meshT(cylTris(0,2.4,0, 0.5,0.02,0.35, 8, false, true), 0x8e2b2b));
+    return g;
+  },
+  lampCeiling(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,2.95,0, 0.02,0.02,0.5, 4, false, false), 0x2a2a2a));
+    const panel = meshT(boxTris(0,2.6,0,1.2,0.08,0.35), c.color || 0xd8d4b8);
+    panel.material.emissive = new THREE.Color(c.color || 0xd8d4b8);
+    panel.material.emissiveIntensity = 0.55;
+    g.add(panel);
+    g.userData.panel = panel;
+    return g;
+  },
+  mopBucket(rng){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.22,0, 0.24,0.18,0.44, 7, true, true), 0xc9a94a));
+    g.add(meshT(cylTris(0.1,0.5,0, 0.02,0.02,0.9, 4, false, false), 0x54381e));
+    const head = meshT(cylTris(0.1,0.12,0, 0.07,0.07,0.24, 5, true, true), 0xb0a890);
+    head.rotation.x = 0.4;
+    g.add(head);
+    return g;
+  },
+  gurney(rng){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.72,0,0.8,0.1,2.0), 0x9aa4ac));
+    g.add(meshT(boxTris(0,0.45,0,0.7,0.08,1.6), 0x4a4e54));
+    for(const s of [[-0.3,-0.8],[0.3,-0.8],[-0.3,0.8],[0.3,0.8]]){
+      g.add(meshT(cylTris(s[0],0.2,s[1], 0.03,0.03,0.4, 5, true, true), 0x6a6e74));
+      g.add(meshT(cylTris(s[0],0.04,s[1], 0.08,0.08,0.06, 6, true, true), 0x2a2a2a));
+    }
+    return g;
+  },
+  ivStand(rng){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.9,0, 0.015,0.015,1.8, 4, false, false), 0x8a8a8a));
+    g.add(meshT(boxTris(0,1.7,0,0.24,0.3,0.1), 0xb8bcc0));
+    g.add(meshT(cylTris(0,0.04,0, 0.2,0.2,0.04, 6, true, true), 0x3a3a3a));
+    return g;
+  },
+  mailbox(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.5,0, 0.04,0.04,1.0, 4, true, true), 0x4a4034));
+    g.add(meshT(boxTris(0,1.08,0,0.24,0.18,0.36), c.color || 0x2e4a6e));
+    const arch = meshT(cylTris(0,1.17,0, 0.12,0.12,0.34, 6, true, false), c.color || 0x2e4a6e);
+    arch.rotation.x = Math.PI/2;
+    g.add(arch);
+    g.add(meshT(boxTris(0.1,1.12,0.19,0.02,0.12,0.02), 0x8e2b2b));
+    return g;
+  },
+  trashBin(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.38,0, 0.26,0.3,0.76, 7, true, true), c.color || 0x3a5a3a, null, true));
+    g.add(meshT(cylTris(0,0.8,0, 0.31,0.29,0.08, 7, true, true), 0x2a3a2a));
+    return g;
+  },
+  flowerPot(rng, c){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.14,0, 0.14,0.18,0.28, 6, true, true), c.color || 0x8a5a3a));
+    g.add(meshT(sphTris(0,0.34,0, 0.15, 3, 5), 0x3a6a2a, null, true));
+    for(let i=0;i<3;i++){
+      const m = meshT(coneTris((rng()-0.5)*0.14, 0.3, (rng()-0.5)*0.14, 0.02, 0.16, 4), 0x8a3a5a);
+      m.rotation.z = (rng()-0.5)*1.2;
+      g.add(m);
+    }
+    return g;
+  }
+};
+
+/* ============================================================
+   Objetos agarrables: definiciones, iconos y modelos de mundo
+   ============================================================ */
+const ItemDefs = {
+  flashlight:{ name:'Linterna', desc:'Ilumina la oscuridad. Consume bateria con el tiempo.', glyph:'linter' },
+  battery:{ name:'Bateria', desc:'Combinada con la linterna, la recarga.', glyph:'bater' },
+  medkit:{ name:'Botiquin', desc:'Recupera salud al usarlo.', glyph:'botiq' },
+  water:{ name:'Botella de agua', desc:'Recupera resistencia al usarla.', glyph:'agua' },
+  key:{ name:'Llave', desc:'Abre puertas cerradas de su color.', glyph:'llave' },
+  note:{ name:'Nota', desc:'Un fragmento de alguien que estuvo aqui.', glyph:'nota' },
+  flare:{ name:'Bengala', desc:'Luz intensa durante unos segundos.', glyph:'beng' },
+  tape:{ name:'Cinta adhesiva', desc:'Se puede combinar con herramientas.', glyph:'cinta' },
+  tools:{ name:'Herramientas', desc:'Se pueden combinar con cinta adhesiva.', glyph:'herr' },
+  repairkit:{ name:'Equipo de reparacion', desc:'Cinta y herramientas unidas. Abre puertas atascadas.', glyph:'repar' }
+};
+function makeItemGlyph(kind){
+  const c = document.createElement('canvas');
+  c.width = 34; c.height = 34;
+  const x = c.getContext('2d');
+  x.strokeStyle = '#b5a878'; x.fillStyle = '#b5a878'; x.lineWidth = 2;
+  if(kind === 'linter'){
+    x.strokeRect(12,6,10,18);
+    x.beginPath(); x.moveTo(12,26); x.lineTo(8,30); x.moveTo(22,26); x.lineTo(26,30); x.stroke();
+    x.fillRect(14,2,6,3);
+  } else if(kind === 'bater'){
+    x.strokeRect(11,8,12,20); x.fillRect(14,4,6,4);
+    x.font = '9px monospace'; x.fillText('+',20,16); x.fillText('-',13,28);
+  } else if(kind === 'botiq'){
+    x.strokeRect(7,10,20,16); x.fillRect(15,13,4,10); x.fillRect(12,16,10,4);
+  } else if(kind === 'agua'){
+    x.beginPath(); x.moveTo(17,5); x.lineTo(24,17); x.lineTo(17,29); x.lineTo(10,17); x.closePath(); x.stroke();
+  } else if(kind === 'llave'){
+    x.beginPath(); x.arc(12,12,5,0,7); x.stroke();
+    x.beginPath(); x.moveTo(16,16); x.lineTo(27,27);
+    x.moveTo(23,23); x.lineTo(27,19); x.moveTo(25,25); x.lineTo(29,21); x.stroke();
+  } else if(kind === 'nota'){
+    x.strokeRect(9,5,16,24);
+    for(let i=0;i<4;i++){ x.beginPath(); x.moveTo(12,10+i*5); x.lineTo(22,10+i*5); x.stroke(); }
+  } else if(kind === 'beng'){
+    x.fillRect(15,10,4,18); x.fillRect(14,5,6,5);
+    x.beginPath(); x.moveTo(17,3); x.lineTo(14,1); x.moveTo(17,3); x.lineTo(20,1); x.stroke();
+  } else if(kind === 'cinta'){
+    x.beginPath(); x.arc(17,17,9,0,7); x.stroke();
+    x.beginPath(); x.arc(17,17,3,0,7); x.stroke();
+  } else if(kind === 'herr'){
+    x.strokeRect(10,12,8,16);
+    x.beginPath(); x.moveTo(18,14); x.lineTo(27,5); x.stroke();
+  } else if(kind === 'repar'){
+    x.strokeRect(9,10,16,18);
+    x.beginPath(); x.moveTo(12,14); x.lineTo(22,24); x.moveTo(22,14); x.lineTo(12,24); x.stroke();
+  }
+  return c;
+}
+function makeWorldItem(kind, keyColor, rng){
+  const g = new THREE.Group();
+  if(kind === 'flashlight'){
+    g.add(meshT(cylTris(0,0.05,0, 0.05,0.035,0.22, 6, true, true), 0x3a3a3a));
+    g.add(meshT(cylTris(0,0.17,0, 0.035,0.06,0.06, 6, true, true), 0x6a6a5a));
+  } else if(kind === 'battery'){
+    g.add(meshT(cylTris(0,0.05,0, 0.035,0.035,0.1, 6, true, true), 0x2a4a2a));
+    g.add(meshT(cylTris(0,0.105,0, 0.012,0.012,0.015, 4, true, true), 0xc9a94a));
+  } else if(kind === 'medkit'){
+    g.add(meshT(boxTris(0,0.05,0,0.26,0.1,0.18), 0xb8b4a8));
+    g.add(meshT(boxTris(0,0.101,0,0.06,0.002,0.16), 0xa02020));
+    g.add(meshT(boxTris(0,0.101,0,0.16,0.002,0.05), 0xa02020));
+  } else if(kind === 'water'){
+    g.add(meshT(cylTris(0,0.09,0, 0.045,0.045,0.18, 6, true, true), 0x4a8ab8, { transparent:true, opacity:0.85 }));
+    g.add(meshT(cylTris(0,0.19,0, 0.02,0.02,0.03, 4, true, true), 0x2a4a6a));
+  } else if(kind === 'key'){
+    const c = keyColor === 'red' ? 0xa03030 : (keyColor === 'white' ? 0xe8e8e8 : 0xc9a94a);
+    g.add(meshT(cylTris(0,0.03,0, 0.05,0.05,0.012, 6, true, true), c));
+    g.add(meshT(boxTris(0.08,0.03,0,0.12,0.012,0.02), c));
+  } else if(kind === 'note'){
+    g.add(meshT(boxTris(0,0.004,0,0.2,0.004,0.28), 0xd8cfae));
+    g.rotation.y = rng()*Math.PI;
+  } else if(kind === 'flare'){
+    g.add(meshT(cylTris(0,0.06,0, 0.02,0.02,0.12, 5, true, true), 0xa03030));
+  } else if(kind === 'tape'){
+    g.add(meshT(cylTris(0,0.03,0, 0.06,0.06,0.03, 8, true, true), 0x8a8a8a, { transparent:true, opacity:0.9 }));
+    g.add(meshT(cylTris(0,0.03,0, 0.025,0.025,0.032, 6, true, true), 0x3a3a3a));
+  } else if(kind === 'tools'){
+    g.add(meshT(boxTris(0,0.02,0,0.3,0.04,0.12), 0x5a4a2a));
+    g.add(meshT(boxTris(0.1,0.045,0,0.12,0.02,0.03), 0x8a8a8a));
+  }
+  return g;
+}
+
+/* ============================================================
+   Enemigos: clases EnemyAI con comportamiento unico por especie.
+   Todos se mueven por celdas de suelo y nunca atraviesan paredes.
+   ============================================================ */
+function monsterModel(kind){
+  const g = new THREE.Group();
+  if(kind === 'mimo'){
+    g.add(meshT(boxTris(0,0.55,0,0.9,1.1,0.7), 0x6e5a3a, null, true));
+    g.add(meshT(boxTris(0,0.2,0,0.8,0.4,0.6), 0x5a4a2e));
+  } else if(kind === 'estirado'){
+    g.add(meshT(boxTris(0,2.9,0,0.4,2.6,0.3), 0x141414));
+    g.add(meshT(sphTris(0,4.35,0, 0.22, 3, 5), 0x1a1a1a));
+    g.add(meshT(boxTris(-0.32,2.9,0,0.09,2.4,0.09), 0x101010));
+    g.add(meshT(boxTris(0.32,2.9,0,0.09,2.4,0.09), 0x101010));
+    g.add(meshT(boxTris(-0.12,0.75,0,0.1,1.5,0.1), 0x0d0d0d));
+    g.add(meshT(boxTris(0.12,0.75,0,0.1,1.5,0.1), 0x0d0d0d));
+    g.add(meshT(sphTris(0,4.42,0.18, 0.05, 2, 3), 0xd8d0b0));
+  } else if(kind === 'susurro'){
+    g.add(meshT(sphTris(0,1.35,0, 0.3, 4, 6), 0xb8b0a0, null, true));
+    g.add(meshT(boxTris(0,0.7,0,0.7,1.1,0.5), 0x9a9080));
+    g.add(meshT(boxTris(-0.42,0.9,0.1,0.12,1.0,0.12), 0xb8b0a0));
+    g.add(meshT(boxTris(0.42,0.9,0.1,0.12,1.0,0.12), 0xb8b0a0));
+    g.add(meshT(sphTris(0,1.28,0.26, 0.08, 2, 4), 0x1a0a0a));
+  } else if(kind === 'vigia'){
+    g.add(meshT(cylTris(0,0.8,0, 0.45,0.6,1.6, 7, true, true), 0x3a3a42));
+    g.add(meshT(sphTris(0,1.95,0, 0.5, 4, 6), 0x4a4a52, null, true));
+    g.add(meshT(sphTris(0,1.95,0.42, 0.22, 3, 5), 0xa83030));
+    g.add(meshT(sphTris(0,1.95,0.56, 0.1, 2, 4), 0x0a0a0a));
+  } else if(kind === 'eco'){
+    const m1 = matFlat(0x5a5a72, { transparent:true, opacity:0.55 });
+    g.add(new THREE.Mesh(triGeom(boxTris(0,0.9,0,0.5,1.8,0.35)), m1));
+    g.add(new THREE.Mesh(triGeom(sphTris(0,2.0,0, 0.24, 3, 5)), m1));
+    g.add(new THREE.Mesh(triGeom(boxTris(-0.3,0.9,0,0.12,1.4,0.12)), m1));
+    g.add(new THREE.Mesh(triGeom(boxTris(0.3,0.9,0,0.12,1.4,0.12)), m1));
+  } else if(kind === 'enjambre'){
+    for(let i=0;i<16;i++){
+      const m = meshT(boxTris(0,0,0,0.09,0.05,0.14), 0x101010);
+      m.userData.orbit = i;
+      g.add(m);
+    }
+  }
+  return g;
+}
+class EnemyAI {
+  constructor(kind, x, z, group, rng, level){
+    this.kind = kind;
+    this.x = x; this.z = z;
+    this.homeX = x; this.homeZ = z;
+    this.rng = rng; this.level = level;
+    this.alive = true;
+    this.attackCd = 0;
+    this.soundCd = 2 + rng()*4;
+    this.model = monsterModel(kind);
+    this.model.position.set(x, 0, z);
+    group.add(this.model);
+    this.panner = null;
+    this.speed = 1.6;
+    this.state = 'idle';
+    this.timer = 0;
+  }
+  distTo(px, pz){ return dist2d(this.x, this.z, px, pz); }
+  canWalk(nx, nz){
+    const lv = this.level;
+    if(!lv.canStand) return true;
+    return lv.canStand(nx, nz);
+  }
+  moveToward(tx, tz, spd, dt){
+    const dx = tx - this.x, dz = tz - this.z;
+    const d = Math.hypot(dx, dz);
+    if(d < 0.01) return;
+    const step = spd * dt;
+    const nx = this.x + (dx/d)*step;
+    const nz = this.z + (dz/d)*step;
+    if(this.canWalk(nx, nz)){ this.x = nx; this.z = nz; }
+    else if(this.canWalk(nx, this.z)){ this.x = nx; }
+    else if(this.canWalk(this.x, nz)){ this.z = nz; }
+    this.model.rotation.y = Math.atan2(dx, dz);
+  }
+  wander(dt){
+    this.timer -= dt;
+    if(this.timer <= 0){
+      this.timer = 2 + this.rng()*3;
+      const a = this.rng()*Math.PI*2;
+      this.wx = this.homeX + Math.cos(a)*5;
+      this.wz = this.homeZ + Math.sin(a)*5;
+    }
+    this.moveToward(this.wx || this.homeX, this.wz || this.homeZ, this.speed*0.4, dt);
+  }
+  tryAttack(player, dt, dmg){
+    this.attackCd -= dt;
+    const d = this.distTo(player.x, player.z);
+    if(d < CONFIG.monsterKillDist && this.attackCd <= 0){
+      this.attackCd = 1.4;
+      player.takeDamage(dmg, this.kind);
+      Audio3D.damage();
+      return true;
+    }
+    return false;
+  }
+  ambientSound(player, dt){
+    this.soundCd -= dt;
+    const d = this.distTo(player.x, player.z);
+    if(this.soundCd <= 0 && d < 22){
+      this.soundCd = 4 + this.rng()*6;
+      Audio3D.monster(this.kind, this.x, 1.4, this.z);
+    }
+    if(this.panner) Audio3D.movePanner(this.panner, this.x, 1.4, this.z);
+  }
+  update(player, dt){ this.wander(dt); this.ambientSound(player, dt); }
+}
+class MimoAI extends EnemyAI {
+  constructor(x, z, group, rng, level){
+    super('mimo', x, z, group, rng, level);
+    this.revealed = false; this.lookTime = 0; this.speed = 2.6;
+  }
+  update(player, dt){
+    const lv = this.level;
+    const d = this.distTo(player.x, player.z);
+    if(!this.revealed){
+      /* Disfrazado de mueble: si el jugador lo mira fijamente, se revela */
+      if(d < 9 && player.lookObj === this.model){
+        this.lookTime += dt;
+        if(this.lookTime > 1.8){
+          this.revealed = true;
+          const rev = monsterModel('mimo');
+          this.model.clear();
+          while(rev.children.length) this.model.add(rev.children[0]);
+          Audio3D.monster('mimo', this.x, 1.2, this.z);
+        }
+      } else { this.lookTime = Math.max(0, this.lookTime - dt); }
+      this.ambientSound(player, dt);
+      return;
+    }
+    this.moveToward(player.x, player.z, this.speed, dt);
+    this.tryAttack(player, dt, CONFIG.monsterDamage);
+    this.ambientSound(player, dt);
+  }
+}
+class EstiradoAI extends EnemyAI {
+  constructor(x, z, group, rng, level){
+    super('estirado', x, z, group, rng, level);
+    this.speed = 1.1;
+  }
+  update(player, dt){
+    const d = this.distTo(player.x, player.z);
+    if(d > 6 && d < 30){
+      /* Camina lento hacia el jugador desde el fondo de los pasillos */
+      this.moveToward(player.x, player.z, this.speed, dt);
+    } else if(d <= 6){
+      this.moveToward(player.x, player.z, this.speed*1.6, dt);
+    }
+    this.tryAttack(player, dt, CONFIG.monsterDamage + 4);
+    this.ambientSound(player, dt);
+  }
+}
+class SusurroAI extends EnemyAI {
+  constructor(x, z, group, rng, level){
+    super('susurro', x, z, group, rng, level);
+    this.speed = 1.9;
+  }
+  update(player, dt){
+    const d = this.distTo(player.x, player.z);
+    const lit = player.flashlightOn && player.isFacing(this.x, this.z, 0.5) && d < 12;
+    if(lit){
+      /* Huye de la luz de la linterna */
+      this.moveToward(this.homeX + (this.x-player.x), this.homeZ + (this.z-player.z), this.speed, dt);
+    } else {
+      this.moveToward(player.x, player.z, this.speed, dt);
+      if(d < 2.4 && this.attackCd <= 0){
+        this.attackCd = 2;
+        player.takeDamage(8, this.kind);
+        Audio3D.damage();
+      }
+    }
+    this.attackCd -= dt;
+    this.ambientSound(player, dt);
+  }
+}
+class EnjambreAI extends EnemyAI {
+  constructor(x, z, group, rng, level){
+    super('enjambre', x, z, group, rng, level);
+    this.speed = 2.3;
+  }
+  update(player, dt){
+    /* Sigue el zumbido de la linterna encendida */
+    if(player.flashlightOn){
+      this.moveToward(player.x, player.z, this.speed, dt);
+    } else {
+      this.wander(dt);
+    }
+    const d = this.distTo(player.x, player.z);
+    if(d < 1.6 && player.flashlightOn && this.attackCd <= 0){
+      this.attackCd = 0.9;
+      player.takeDamage(5, this.kind);
+      Audio3D.damage();
+    }
+    this.attackCd -= dt;
+    this.model.children.forEach(m => {
+      const t = performance.now()*0.004 + m.userData.orbit;
+      m.position.set(Math.cos(t)*0.8, 1.2 + Math.sin(t*1.7)*0.5, Math.sin(t*1.3)*0.8);
+    });
+    this.ambientSound(player, dt);
+  }
+}
+class VigiaAI extends EnemyAI {
+  constructor(x, z, group, rng, level){
+    super('vigia', x, z, group, rng, level);
+    this.speed = 5.2;
+  }
+  update(player, dt){
+    /* Inmovil salvo durante los parpadeos de luz, cuando corre */
+    if(this.level && this.level.flickState < 1){
+      this.moveToward(player.x, player.z, this.speed, dt);
+      this.tryAttack(player, dt, CONFIG.monsterDamage);
+    }
+    this.ambientSound(player, dt);
+  }
+}
+class EcoAI extends EnemyAI {
+  constructor(x, z, group, rng, level){
+    super('eco', x, z, group, rng, level);
+    this.speed = 2.0;
+    this.copyTimer = 0;
+    this.stillTime = 0;
+  }
+  update(player, dt){
+    /* Copia los pasos con retraso; ataca si el jugador se detiene */
+    this.copyTimer -= dt;
+    const moving = player.isMoving();
+    if(this.copyTimer <= 0 && moving){
+      this.copyTimer = 0.55;
+      this.moveToward(player.x, player.z, this.speed, dt);
+      if(this.distTo(player.x, player.z) < 18) Audio3D.footstep(player.surface, false);
+    }
+    if(!moving){
+      this.stillTime += dt;
+      if(this.stillTime > 2.2 && this.distTo(player.x, player.z) < 10){
+        this.moveToward(player.x, player.z, this.speed*2.2, dt);
+      }
+    } else {
+      this.stillTime = 0;
+    }
+    this.tryAttack(player, dt, CONFIG.monsterDamage);
+    this.ambientSound(player, dt);
+  }
+}
+const MonsterClasses = {
+  mimo: MimoAI, estirado: EstiradoAI, susurro: SusurroAI,
+  enjambre: EnjambreAI, vigia: VigiaAI, eco: EcoAI
+};
+
+/* ============================================================
+   NPCs seguros: solo en los niveles 7 y 16. Nunca atacan.
+   ============================================================ */
+const NpcModels = {
+  survivor(){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.95,0,0.5,1.1,0.32), 0x4a5a3a, null, true));
+    g.add(meshT(sphTris(0,1.72,0, 0.24, 3, 5), 0xb8987a));
+    g.add(meshT(boxTris(0,1.9,0,0.54,0.14,0.54), 0x3a4a2e));
+    g.add(meshT(boxTris(-0.32,0.95,0.1,0.12,1.0,0.12), 0x4a5a3a));
+    g.add(meshT(boxTris(0.32,0.95,0.1,0.12,1.0,0.12), 0x4a5a3a));
+    g.add(meshT(boxTris(-0.14,0.4,0,0.16,0.8,0.16), 0x37432c));
+    g.add(meshT(boxTris(0.14,0.4,0,0.16,0.8,0.16), 0x37432c));
+    g.add(meshT(sphTris(-0.09,1.76,0.2, 0.035, 2, 3), 0x1a1a1a));
+    g.add(meshT(sphTris(0.09,1.76,0.2, 0.035, 2, 3), 0x1a1a1a));
+    return g;
+  },
+  guide(){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.98,0,0.52,1.16,0.34), 0x5a3a2e, null, true));
+    g.add(meshT(sphTris(0,1.78,0, 0.24, 3, 5), 0xc0a284));
+    g.add(meshT(cylTris(0,2.02,0, 0.12,0.14,0.18, 6, true, true), 0x2e2018));
+    g.add(meshT(cylTris(0,1.93,0, 0.3,0.3,0.03, 8, true, true), 0x2e2018));
+    g.add(meshT(boxTris(-0.33,0.98,0.1,0.13,1.06,0.13), 0x5a3a2e));
+    g.add(meshT(boxTris(0.33,0.98,0.1,0.13,1.06,0.13), 0x5a3a2e));
+    g.add(meshT(boxTris(-0.14,0.42,0,0.17,0.84,0.17), 0x241a14));
+    g.add(meshT(boxTris(0.14,0.42,0,0.17,0.84,0.17), 0x241a14));
+    g.add(meshT(sphTris(-0.09,1.82,0.2, 0.035, 2, 3), 0x1a1a1a));
+    g.add(meshT(sphTris(0.09,1.82,0.2, 0.035, 2, 3), 0x1a1a1a));
+    return g;
+  }
+};
+const NpcDialogs = {
+  survivor: {
+    name:'SUPERVIVIENTE',
+    lines:[
+      'Otro mas. Las luces te trajeron, como a mi.',
+      'He contado las puertas de este sitio mil veces. Las que cambian siempre llevan abajo.',
+      'Escucha: las escaleras y los agujeros del suelo conducen a niveles inferiores. Las puertas, a veces, a algo peor.',
+      'Y no te detengas nunca en los pasillos largos. Hay cosas que caminan a tu ritmo.',
+      'Toma esto. Lo guardaba para el siguiente que llegase con vida.'
+    ],
+    gift:'medkit'
+  },
+  guide: {
+    name:'EL GUIA',
+    lines:[
+      'Bienvenido al hotel. Aqui es donde la gente se sienta a esperar. Tu no lo vas a hacer.',
+      'Estos lugares se llaman los Backrooms. Nos robaron del mundo cuando un paso salio mal: fuera de fase, entre paredes.',
+      'No son un laberinto. Es un estomago. Quiere que te quedes, que te acostumbres, que llames hogar al zumbido.',
+      'La salida esta mas abajo que todo lo que has visto. Busca un barrio al sol y, al final de su calle, una puerta de luz blanca.',
+      'Necesitaras su llave. Esta escondida bajo una de esas casas. Yo ya no puedo caminar hasta alli. Tu si.',
+      'El camino de salida de este nivel: la puerta del fondo del ultimo vestibulo. Ve. Y no mires atras.'
+    ],
+    gift:'water'
+  }
+};
+
+/* ============================================================
+   Tabla de niveles. Semilla distinta por nivel => mapas
+   siempre iguales al repetir partida. Transiciones: door,
+   stairs, hole, mirror, garage, lightdoor.
+   ============================================================ */
+const CS = CONFIG.cellSize, WH = CONFIG.wallHeight;
+const LEVELS = [
+  { name:'NIVEL 1 - PASILLOS AMARILLOS', surface:'carpet',
+    wall:0xb09a3a, floor:0x8a7a2a, ceil:0xa8963a, fog:0x141006, fogFar:26,
+    light:0xfff2c0, ambient:0.5, flicker:true, rooms:9, furn:['chair','table','papers','cardboardBox','lampCeiling'],
+    items:['flashlight','battery','note','water'], monsters:['mimo'],
+    exits:[{type:'door',target:1},{type:'hole',target:1},{type:'stairs',target:1}],
+    story:'Despiertas en un pasillo amarillo que huele a moqueta humeda. El zumbido de las luces no cesa. Algo aqui esta mal, y algo sabe que estas aqui.' },
+  { name:'NIVEL 2 - OFICINAS ABANDONADAS', surface:'tile',
+    wall:0x8a8a7a, floor:0x5a5a50, ceil:0x7a7a6e, fog:0x0c0c0a, fogFar:24,
+    light:0xe8e8d8, ambient:0.42, flicker:true, rooms:10, furn:['desk','chair','wardrobe','papers','vending'],
+    items:['battery','medkit','note','tape'], monsters:['mimo','susurro'],
+    exits:[{type:'door',target:2},{type:'stairs',target:0},{type:'hole',target:2}],
+    story:'Cubiculos vacios. Cada escritorio conserva una taza, unas llaves, una vida que termino a mitad de una frase.' },
+  { name:'NIVEL 3 - ALMACENES INFINITOS', surface:'concrete',
+    wall:0x6a6a6a, floor:0x4a4a48, ceil:0x555550, fog:0x0a0a0a, fogFar:22,
+    light:0xc8c8b8, ambient:0.3, flicker:true, rooms:8, furn:['shelf','cardboardBox','wardrobe','extinguisher'],
+    items:['battery','tools','note','flare'], monsters:['estirado'],
+    exits:[{type:'stairs',target:2},{type:'hole',target:3},{type:'door',target:3}],
+    story:'Estantes metalicos hasta donde alcanza la vista. Al fondo de un pasillo largo, algo muy alto esta de pie. No parpadees.' },
+  { name:'NIVEL 4 - PISCINA VACIA', surface:'tile',
+    wall:0x3a6a8a, floor:0x2e5a7a, ceil:0x3a6a8a, fog:0x06121a, fogFar:20,
+    light:0x9ac0d8, ambient:0.35, flicker:false, rooms:9, furn:['puddle','chair','mopBucket','papers'],
+    items:['water','note','battery','medkit'], monsters:['susurro'],
+    exits:[{type:'door',target:4},{type:'mirror',target:7},{type:'stairs',target:3}],
+    story:'Azulejos azules sin agua. Tus pasos resuenan como en una catedral vacia. En un espejo de la pared hay un reflejo que no eres tu.' },
+  { name:'NIVEL 5 - SALAS DE AGUA ESTANCADA', surface:'water',
+    wall:0x4a5a4a, floor:0x2a3a34, ceil:0x3a4a42, fog:0x060c0a, fogFar:16,
+    light:0x8aa890, ambient:0.25, flicker:true, rooms:9, furn:['puddle','pipe','cardboardBox','mopBucket'],
+    items:['water','battery','note','medkit'], monsters:['enjambre','susurro'],
+    exits:[{type:'stairs',target:5},{type:'door',target:5},{type:'hole',target:5}],
+    story:'Charcos negros cubren el suelo. El agua imita tus movimientos con un segundo de retraso. No te detengas junto a ella.' },
+  { name:'NIVEL 6 - LABERINTO DE ARMARIOS', surface:'wood',
+    wall:0x6a4e2a, floor:0x4a3620, ceil:0x5a4226, fog:0x0a0704, fogFar:14,
+    light:0xd8b878, ambient:0.28, flicker:true, rooms:14, smallRooms:true, furn:['wardrobe','cardboardBox','chair'],
+    items:['battery','note','tape','flare'], monsters:['mimo','eco'],
+    exits:[{type:'door',target:6},{type:'hole',target:6},{type:'stairs',target:6}],
+    story:'Armarios iguales repitiendose en todas las direcciones. Algunos muebles estan donde nadie los habria puesto.' },
+  { name:'NIVEL 7 - ESCUELA VACIA', surface:'tile',
+    wall:0x8a8a72, floor:0x6e6e5a, ceil:0x7a7a66, fog:0x0c0c08, fogFar:22,
+    light:0xe8e0c0, ambient:0.4, flicker:true, rooms:10, furn:['schoolDesk','blackboard','chair','wardrobe'],
+    items:['medkit','note','battery','water'], monsters:['eco'],
+    npc:'survivor',
+    exits:[{type:'door',target:7},{type:'hole',target:7},{type:'stairs',target:6}],
+    story:'Pupitres en filas perfectas, pizarras con lecciones sin terminar. Alguien mas camina por aqui. No eres la unica persona que cayo.' },
+  { name:'NIVEL 8 - SALAS DE LUZ ROJA', surface:'concrete',
+    wall:0x5a1a1a, floor:0x3a1010, ceil:0x4a1414, fog:0x1a0404, fogFar:18,
+    light:0xff3020, ambient:0.3, flicker:true, redLights:true, rooms:9, furn:['pipe','extinguisher','cardboardBox','wardrobe'],
+    items:['battery','medkit','note','key:red'], monsters:['vigia','estirado'],
+    exits:[{type:'door',target:8,locked:'red'},{type:'stairs',target:8},{type:'mirror',target:20}],
+    story:'Todo es rojo. Las sirenas de tus pensamientos suenan sin sirenas. Algo aqui solo se mueve cuando la luz falla.' },
+  { name:'NIVEL 9 - BOSQUE DE COLUMNAS', surface:'concrete',
+    wall:0x5a5a55, floor:0x464642, ceil:0x50504c, fog:0x090909, fogFar:20,
+    light:0xc0c0b0, ambient:0.25, flicker:false, rooms:8, columns:true, furn:['cardboardBox','papers','pipe'],
+    items:['battery','flare','note','water'], monsters:['estirado','susurro'],
+    exits:[{type:'door',target:9},{type:'hole',target:9},{type:'stairs',target:8}],
+    story:'Columnas de hormigon, una tras otra, hasta el infinito. La niebla se come el sonido. Y sin sonido, no sabes donde esta.' },
+  { name:'NIVEL 10 - HOSPITAL ABANDONADO', surface:'tile',
+    wall:0x8a9a94, floor:0x6a7a74, ceil:0x7e8e88, fog:0x0a1210, fogFar:18,
+    light:0xc8e8e0, ambient:0.32, flicker:true, rooms:10, furn:['gurney','ivStand','sink','wardrobe','papers'],
+    items:['medkit','medkit','note','battery'], monsters:['susurro','vigia'],
+    exits:[{type:'stairs',target:10},{type:'door',target:10},{type:'hole',target:10}],
+    story:'Camillas con sabanas arrugadas, sueros cortados a mitad. Si alguien llego hasta aqui, no lo hizo del todo consciente.' },
+  { name:'NIVEL 11 - COCINAS DE RESTAURANTE', surface:'tile',
+    wall:0x7a6a5a, floor:0x5a4a3a, ceil:0x6a5a4a, fog:0x0c0906, fogFar:18,
+    light:0xffd8a0, ambient:0.35, flicker:true, rooms:9, furn:['table','chair','sink','cup','plate','cardboardBox'],
+    items:['water','note','battery','tools'], monsters:['mimo','eco'],
+    exits:[{type:'door',target:11},{type:'hole',target:11},{type:'stairs',target:10}],
+    story:'Ollas sobre fuegos que se apagaron hace anos. Los platos siguen servidos. Nadie vino a cobrar la cuenta.' },
+  { name:'NIVEL 12 - BIBLIOTECA INFINITA', surface:'carpet',
+    wall:0x5a4a30, floor:0x3e3222, ceil:0x4a3c28, fog:0x080604, fogFar:16,
+    light:0xd8c090, ambient:0.3, flicker:false, rooms:10, furn:['shelf','table','chair','papers'],
+    items:['note','note','battery','medkit'], monsters:['susurro','eco'],
+    exits:[{type:'door',target:12},{type:'stairs',target:12},{type:'hole',target:12}],
+    story:'Libros sin titulo. Las paginas estan en blanco, excepto las que alguien arranco. Los susurros vienen de los estantes mas altos.' },
+  { name:'NIVEL 13 - FABRICA PARADA', surface:'concrete',
+    wall:0x4a4e54, floor:0x33363a, ceil:0x40444a, fog:0x08090a, fogFar:20,
+    light:0xd0d0c0, ambient:0.26, flicker:true, rooms:8, furn:['pipe','cardboardBox','wardrobe','extinguisher'],
+    items:['tools','tape','note','battery'], monsters:['estirado','vigia'],
+    exits:[{type:'door',target:13,jammed:true},{type:'stairs',target:13},{type:'hole',target:13}],
+    story:'Maquinaria parada a mitad de un ciclo eterno. Cintas sin producto. Hubo un turno que no termino nunca.' },
+  { name:'NIVEL 14 - TUBERIAS Y VAPOR', surface:'metal',
+    wall:0x4a4a4e, floor:0x3a3a3e, ceil:0x44444a, fog:0x0a0a0c, fogFar:15,
+    light:0xc8c8d8, ambient:0.24, flicker:true, rooms:12, narrow:true, furn:['pipe','puddle','extinguisher'],
+    items:['battery','water','note','flare'], monsters:['enjambre','eco'],
+    exits:[{type:'door',target:14},{type:'hole',target:14},{type:'stairs',target:13}],
+    story:'El vapor sale de juntas que nadie revisa. Las tuberias laten, como si algo circulase dentro buscando salida.' },
+  { name:'NIVEL 15 - CASINO SIN LUCES', surface:'carpet',
+    wall:0x3a2a3a, floor:0x2a1a2a, ceil:0x302230, fog:0x080410, fogFar:14,
+    light:0x9a6ad8, ambient:0.16, flicker:true, rooms:9, furn:['slotMachine','rouletteTable','table','chair'],
+    items:['battery','note','medkit','flare'], monsters:['mimo','susurro','vigia'],
+    exits:[{type:'door',target:15},{type:'mirror',target:15},{type:'hole',target:15}],
+    story:'Maquinas tragaperras muertas. La casa siempre gana, y aqui la casa nunca cerro. Nadie ha cobrado jamas un premio en este sitio.' },
+  { name:'NIVEL 16 - VESTIBULOS DE HOTEL', surface:'carpet',
+    wall:0x6e4430, floor:0x4e2e20, ceil:0x5e3a28, fog:0x0a0504, fogFar:20,
+    light:0xffc890, ambient:0.36, flicker:true, rooms:10, furn:['sofa','table','wardrobe','tv','lampCeiling','cup'],
+    items:['water','note','battery','medkit'], monsters:['eco'],
+    npc:'guide',
+    exits:[{type:'door',target:16},{type:'stairs',target:16},{type:'hole',target:16}],
+    story:'Alfombras rojas y recepciones vacias. En el vestibulo hay alguien sentado. Te ha estado esperando, y quiere explicarte donde estas.' },
+  { name:'NIVEL 17 - PARQUES BAJO TECHO', surface:'concrete',
+    wall:0x5a5a6e, floor:0x4a4a5e, ceil:0x505064, fog:0x0a0a12, fogFar:18,
+    light:0xc0c8e8, ambient:0.3, flicker:true, rooms:9, furn:['swingSet','slideBox','cardboardBox','chair'],
+    items:['battery','note','water','medkit'], monsters:['susurro','enjambre'],
+    exits:[{type:'door',target:17},{type:'hole',target:17},{type:'stairs',target:16}],
+    story:'Columpios que se mueven sin viento. Un patio de juegos bajo un techo de hormigon no deberia existir. La risa que oyes no es de un nino.' },
+  { name:'NIVEL 18 - CUARTOS DE SERVIDORES', surface:'metal',
+    wall:0x1e2228, floor:0x16181c, ceil:0x1a1e24, fog:0x040506, fogFar:13,
+    light:0x50d8a0, ambient:0.2, flicker:true, rooms:12, narrow:true, furn:['serverRack','pipe','cardboardBox'],
+    items:['battery','battery','note','tools'], monsters:['enjambre','vigia','eco'],
+    exits:[{type:'door',target:18},{type:'stairs',target:18},{type:'hole',target:18}],
+    story:'Racks que zumban con datos de un mundo que ya no consulta nada. Los ventiladores giran aunque nadie alimente el sistema.' },
+  { name:'NIVEL 19 - LAVANDERIAS', surface:'tile',
+    wall:0x6a7a8a, floor:0x4a5a6a, ceil:0x5a6a7a, fog:0x081018, fogFar:17,
+    light:0xc0d8f0, ambient:0.32, flicker:true, rooms:10, furn:['washer','cardboardBox','sink','papers'],
+    items:['water','battery','note','tape'], monsters:['mimo','eco'],
+    exits:[{type:'door',target:19},{type:'stairs',target:19},{type:'hole',target:19}],
+    story:'Lavadoras a mitad de ciclo, con ropa que ya nadie recogera. El agua gira sola. Alguien dejo las cosas a medio hacer, como aqui todo.' },
+  { name:'NIVEL 20 - SOTANOS INUNDADOS', surface:'water',
+    wall:0x3a3630, floor:0x2a2620, ceil:0x322e28, fog:0x050403, fogFar:12,
+    light:0x9a9078, ambient:0.18, flicker:true, rooms:9, furn:['puddle','pipe','cardboardBox','wardrobe'],
+    items:['battery','medkit','note','flare'], monsters:['susurro','estirado','enjambre'],
+    exits:[{type:'door',target:20},{type:'stairs',target:20},{type:'hole',target:20}],
+    story:'El agua sube por encima de los tobillos y esta tibia. Demasiado tibia. Bajo la superficie, algo se mueve hacia ti lentamente.' },
+  { name:'NIVEL 21 - SALA DE ESPEJOS', surface:'tile',
+    wall:0x6a6a7a, floor:0x4a4a5a, ceil:0x5a5a6a, fog:0x0a0a12, fogFar:14,
+    light:0xd8d8e8, ambient:0.34, flicker:true, mirrors:true, rooms:10, furn:['chair','table','cardboardBox'],
+    items:['battery','note','medkit','water'], monsters:['eco','mimo'],
+    exits:[{type:'mirror',target:21},{type:'mirror',target:22},{type:'door',target:21}],
+    story:'Reflejos que van un paso por delante de tus movimientos. Uno de ellos sonrie. Solo uno.' },
+  { name:'NIVEL 22 - CIUDAD DE CARTON', surface:'carpet',
+    wall:0x9a8a6a, floor:0x7a6c50, ceil:0x8a7c5e, fog:0x0e0c08, fogFar:20,
+    light:0xe8d8b0, ambient:0.34, flicker:false, rooms:10, furn:['cardboardBox','cardboardBox','table','chair','papers'],
+    items:['battery','note','water','flare'], monsters:['mimo','susurro'],
+    exits:[{type:'door',target:22},{type:'hole',target:22},{type:'stairs',target:21}],
+    story:'Una ciudad entera plegada en carton. Cada puerta conduce a la misma calle falsa. Alguien construyo esto para que nadie encontrase la salida real.' },
+  { name:'NIVEL 23 - PASILLOS QUE SE ESTIRAN', surface:'tile',
+    wall:0x7a7a7a, floor:0x5a5a5a, ceil:0x6a6a6a, fog:0x0a0a0a, fogFar:16,
+    light:0xd8d8d8, ambient:0.26, flicker:true, rooms:8, stretch:true, narrow:true, furn:['chair','papers','cardboardBox'],
+    items:['battery','medkit','note','flare'], monsters:['estirado','eco','vigia'],
+    exits:[{type:'door',target:23},{type:'hole',target:23},{type:'stairs',target:23}],
+    story:'Las paredes respiran. El pasillo que recorriste hace un minuto mide ahora el doble, y algo alto camina a tu ritmo desde el otro extremo.' },
+  { name:'NIVEL 24 - RUINAS DEL CENTRO COMERCIAL', surface:'tile',
+    wall:0x6e6a62, floor:0x54504a, ceil:0x625e58, fog:0x0a0908, fogFar:22,
+    light:0xe0d8c0, ambient:0.3, flicker:true, rooms:9, bigRooms:true, furn:['vending','table','chair','cardboardBox','shelf','papers'],
+    items:['battery','medkit','note','tools'], monsters:['mimo','vigia','estirado'],
+    exits:[{type:'door',target:24},{type:'garage',target:24},{type:'stairs',target:24}],
+    story:'Escaleras mecanicas paradas, escaparates vacios. Hubo aqui un centro de todo, y ahora es el centro de nada.' },
+  { name:'NIVEL 25 - VECINDARIO', surface:'asphalt', outdoor:true, custom:'neighborhood',
+    exits:[{type:'garage',target:1,label:'IR AL NIVEL 2'},{type:'stairs',target:19,label:'SOTANO: NIVEL 20'},{type:'stairs',target:20,label:'SOTANO: NIVEL 21'},{type:'lightdoor',target:25,locked:'white',label:'PUERTA DE LUZ'}],
+    story:'Sol. Cielo azul. Un barrio dormido en el mediodia. Pero no hay nadie. Ningun coche pasa, ninguna ventana se abre. Es la salida. O la trampa mas perfecta.' },
+  { name:'MAS ALLA DE LA PUERTA', surface:'concrete', custom:'final',
+    exits:[], story:'' }
+];
+const NOTE_TEXTS = [
+  'Dia 3. Las paredes no tienen juntas. Nada aqui fue construido, todo fue... derramado.\n\nSi encuentras esto: las escaleras bajan. Nunca suben.',
+  'Dia 11. He visto un mueble que no estaba ayer. He contado los muebles de mi sala. Eran 9. Hoy son 10.\n\nNo los mires mucho tiempo.',
+  'Dia 17. Hay voces en los pasillos. Llaman con la voz de mi madre.\n\nMi madre lleva muerta seis anos. Ellas no lo saben. O lo saben.',
+  'Dia 24. Las luces parpadean cuando algo se mueve. Descubri porque: la luz parpadea para no verlo.\n\nCuando parpadee, no te muevas tu tampoco.',
+  'Dia 30. Encontre un barrio. Sol, aceras, casas. Durante una hora crei que habia salido.\n\nLuego me di cuenta de que nadie abria ninguna puerta. Y de que yo tampoco podia gritar.',
+  'Dia 44. La puerta blanca es real. Esta al final del barrio. Necesita una llave que esta dentro de una de las casas.\n\nSi lees esto, yo ya no la necesito. Yo ya no necesito nada.',
+  'Dia 52. No es un laberinto. Los laberintos quieren que te pierdas.\n\nEsto es un estomago. Quiere que te quedes.',
+  'Dia 60. Hoy he hablado con otro superviviente. Me dio agua y una advertencia: el Eco copia tus pasos.\n\nSi oyes tres pasos y has dado dos, no pares nunca.'
+];
+
+/* ============================================================
+   Generador procedural: salas conectadas por pasillos en L.
+   Todo el mapa queda conectado por construccion: el jugador
+   nunca queda atrapado ni sale del mapa (bordes siempre muro).
+   ============================================================ */
+function cellFloor(W,cells,i,j){ return i>=0 && j>=0 && i<W && j<W && cells[j*W+i]===1; }
+function worldX(W,i){ return (i - W/2)*CS + CS/2; }
+function worldZ(H,j){ return (j - H/2)*CS + CS/2; }
+function genGrid(rng, def){
+  let W = 33;
+  if(def.bigRooms) W = 39;
+  if(def.smallRooms) W = 35;
+  if(def.narrow) W = 31;
+  const H = W;
+  const cells = new Uint8Array(W*H);
+  const rooms = [];
+  const minS = def.smallRooms ? 3 : (def.narrow ? 3 : 4);
+  const maxS = def.smallRooms ? 4 : (def.bigRooms ? 9 : 7);
+  let tries = 0;
+  while(rooms.length < def.rooms && tries < 400){
+    tries++;
+    const rw = minS + Math.floor(rng()*(maxS-minS+1));
+    const rh = minS + Math.floor(rng()*(maxS-minS+1));
+    const rx = 2 + Math.floor(rng()*(W-rw-4));
+    const ry = 2 + Math.floor(rng()*(H-rh-4));
+    let ok = true;
+    for(const r of rooms){
+      if(rx < r.x+r.w+2 && rx+rw+2 > r.x && ry < r.y+r.h+2 && ry+rh+2 > r.y){ ok=false; break; }
+    }
+    if(!ok) continue;
+    rooms.push({x:rx, y:ry, w:rw, h:rh, cx:Math.floor(rx+rw/2), cy:Math.floor(ry+rh/2)});
+    for(let j=ry;j<ry+rh;j++) for(let i=rx;i<rx+rw;i++) cells[j*W+i]=1;
+  }
+  /* Conecta cada sala con la anterior mediante un pasillo en L */
+  for(let i=1;i<rooms.length;i++){
+    const a = rooms[i-1], b = rooms[i];
+    if(rng() < 0.5){
+      for(let x=Math.min(a.cx,b.cx);x<=Math.max(a.cx,b.cx);x++){ cells[a.cy*W+x]=1; if(a.cy+1<H && rng()<0.4) cells[(a.cy+1)*W+x]=1; }
+      for(let y=Math.min(a.cy,b.cy);y<=Math.max(a.cy,b.cy);y++){ cells[y*W+b.cx]=1; if(b.cx+1<W && rng()<0.4) cells[y*W+b.cx+1]=1; }
+    } else {
+      for(let y=Math.min(a.cy,b.cy);y<=Math.max(a.cy,b.cy);y++){ cells[y*W+a.cx]=1; if(a.cx+1<W && rng()<0.4) cells[y*W+a.cx+1]=1; }
+      for(let x=Math.min(a.cx,b.cx);x<=Math.max(a.cx,b.cx);x++){ cells[b.cy*W+x]=1; if(b.cy+1<H && rng()<0.4) cells[(b.cy+1)*W+x]=1; }
+    }
+  }
+  return { W, H, cells, rooms };
+}
+
+/* ============================================================
+   Constructor de nivel. Devuelve un objeto nivel con:
+   cells, canStand(x,z) para colisiones, exits, items,
+   monsters, npc, spawn y grupo Three.js. Limpieza completa
+   del nivel anterior para no fugear memoria.
+   ============================================================ */
+function buildLevel(index){
+  const def = LEVELS[index];
+  if(def.custom === 'neighborhood') return buildNeighborhood(index, def);
+  if(def.custom === 'final') return buildFinalLevel(index, def);
+  const rng = mulberry32(1000 + index * 7919);
+  const quality = settings.quality;
+  const { W, H, cells, rooms } = genGrid(rng, def);
+  const group = new THREE.Group();
+  const blockers = [];
+  const items = [];
+  const exits = [];
+  const monsters = [];
+  const lamps = [];
+  let npc = null;
+
+  const spawnCell = rooms[0] || {i:2, j:2, cx:2, cy:2};
+  const exitCells = [];
+  const candRooms = rooms.slice(1).sort((a,b) =>
+    (Math.abs(b.cx-spawnCell.cx)+Math.abs(b.cy-spawnCell.cy)) - (Math.abs(a.cx-spawnCell.cx)+Math.abs(a.cy-spawnCell.cy)));
+  (def.exits || []).forEach((spec, e) => {
+    const r = candRooms.length ? candRooms[e % candRooms.length] : rooms[0];
+    if(!r) return;
+    let ei = r.cx, ej = r.cy, guard = 0;
+    while(exitCells.some(c => c.i===ei && c.j===ej) && guard++ < 8){
+      ei = r.x + Math.floor(rng()*r.w);
+      ej = r.y + Math.floor(rng()*r.h);
+      if(!cellFloor(W,cells,ei,ej)){ ei=r.cx; ej=r.cy; }
+    }
+    exitCells.push({i:ei, j:ej});
+  });
+  const occupied = new Set();
+  occupied.add(spawnCell.cx + ',' + spawnCell.cy);
+  for(const c of exitCells) occupied.add(c.i + ',' + c.j);
+
+  /* Suelo, techo y paredes fusionados en mallas unicas */
+  const floorT = [], ceilT = [], wallT = [];
+  for(let j=0;j<H;j++){
+    for(let i=0;i<W;i++){
+      if(cells[j*W+i] !== 1) continue;
+      const x = worldX(W,i), z = worldZ(H,j);
+      const h0=x-CS/2, h1=x+CS/2, v0=z-CS/2, v1=z+CS/2;
+      floorT.push(h0,0,v0, h0,0,v1, h1,0,v1,  h0,0,v0, h1,0,v1, h1,0,v0);
+      ceilT.push(h0,WH,v1, h0,WH,v0, h1,WH,v0,  h0,WH,v1, h1,WH,v0, h1,WH,v1);
+      const wq=(x0,z0,x1,z1)=>wallT.push(x0,0,z0, x1,0,z1, x1,WH,z1,  x0,0,z0, x1,WH,z1, x0,WH,z0);
+      if(!cellFloor(W,cells,i,j-1)) wq(h1,v0, h0,v0);
+      if(!cellFloor(W,cells,i,j+1)) wq(h0,v1, h1,v1);
+      if(!cellFloor(W,cells,i-1,j)) wq(h0,v0, h0,v1);
+      if(!cellFloor(W,cells,i+1,j)) wq(h1,v1, h1,v0);
+    }
+  }
+  group.add(meshT(floorT, def.floor));
+  group.add(meshT(ceilT, def.ceil));
+  group.add(meshT(wallT, def.wall, null, true));
+
+  /* Luces de techo: numero limitado por calidad grafica */
+  let lightCount = 0;
+  const maxLights = CONFIG.maxLights[quality];
+  for(const r of rooms){
+    if(rng() < 0.75){
+      const lx = worldX(W, r.cx), lz = worldZ(H, r.cy);
+      const lamp = Furn.lampCeiling(rng, { color: def.redLights ? 0x8a2020 : 0xd8d4b8 });
+      lamp.position.set(lx, 0, lz);
+      group.add(lamp);
+      lamps.push(lamp);
+      if(lightCount < maxLights){
+        const pl = new THREE.PointLight(def.light, 0.85, 16, 1.6);
+        pl.position.set(lx, WH-0.6, lz);
+        group.add(pl);
+        lamp.userData.light = pl;
+        lightCount++;
+      }
+    }
+  }
+  group.add(new THREE.AmbientLight(def.light, def.ambient));
+
+  /* Mobiliario apoyado en el suelo y pegado a las paredes */
+  const wallAdj = [];
+  for(const r of rooms){
+    for(let j=r.y;j<r.y+r.h;j++){
+      for(let i=r.x;i<r.x+r.w;i++){
+        if(!cellFloor(W,cells,i,j)) continue;
+        if(!cellFloor(W,cells,i-1,j) || !cellFloor(W,cells,i+1,j) || !cellFloor(W,cells,i,j-1) || !cellFloor(W,cells,i,j+1))
+          wallAdj.push({i,j});
+      }
+    }
+  }
+  const tableTops = [];
+  const furnSizes = { wardrobe:1.3, shelf:1.7, vending:1.2, tv:1.4, sofa:2.1, gurney:2.1, washer:0.85,
+    serverRack:0.95, slotMachine:1.0, rouletteTable:2.5, table:1.5, desk:1.7, blackboard:2.3,
+    swingSet:2.2, slideBox:1.6, schoolDesk:1.0, sink:0.7, toilet:0.6, bed:1.2 };
+  let furnPlaced = 0, guard = 0;
+  const furnTarget = CONFIG.furnPerRoom[quality] * rooms.length;
+  while(furnPlaced < furnTarget && wallAdj.length && guard++ < 500){
+    const spot = wallAdj.splice(Math.floor(rng()*wallAdj.length),1)[0];
+    const kkey = spot.i + ',' + spot.j;
+    if(occupied.has(kkey)) continue;
+    const fnName = def.furn[Math.floor(rng()*def.furn.length)];
+    if(!Furn[fnName]) continue;
+    const x = worldX(W,spot.i) + (rng()-0.5)*0.8;
+    const z = worldZ(H,spot.j) + (rng()-0.5)*0.8;
+    const obj = Furn[fnName](rng, def);
+    obj.position.set(x, 0, z);
+    obj.rotation.y = rng()*Math.PI*2;
+    const size = furnSizes[fnName] || 0.8;
+    if(fnName === 'table' || fnName === 'desk') tableTops.push({x, z, y: fnName==='table' ? 0.79 : 0.77});
+    obj.userData.pushable = (fnName === 'cardboardBox' || fnName === 'chair');
+    obj.userData.size = size;
+    if(!obj.userData.pushable) blockers.push({ x0:x-size/2, x1:x+size/2, z0:z-size/2, z1:z+size/2 });
+    group.add(obj);
+    occupied.add(kkey);
+    furnPlaced++;
+  }
+
+  /* Columnas del nivel 9: solo en celdas interiores para no bloquear pasillos */
+  if(def.columns){
+    for(const r of rooms){
+      for(let k=0;k<3;k++){
+        const ci = r.x+1 + Math.floor(rng()*Math.max(1,r.w-2));
+        const cj = r.y+1 + Math.floor(rng()*Math.max(1,r.h-2));
+        const kkey = ci + ',' + cj;
+        if(!cellFloor(W,cells,ci,cj) || occupied.has(kkey)) continue;
+        if(!cellFloor(W,cells,ci-1,cj) || !cellFloor(W,cells,ci+1,cj) || !cellFloor(W,cells,ci,cj-1) || !cellFloor(W,cells,ci,cj+1)) continue;
+        const x = worldX(W,ci), z = worldZ(H,cj);
+        const col = meshT(cylTris(0,WH/2,0, 0.5,0.55,WH, 7, true, true), def.wall);
+        col.position.set(x,0,z);
+        group.add(col);
+        blockers.push({ x0:x-0.55, x1:x+0.55, z0:z-0.55, z1:z+0.55 });
+        occupied.add(kkey);
+      }
+    }
+  }
+
+  /* Espejos decorativos del nivel 21 */
+  if(def.mirrors){
+    for(const r of rooms.slice(0,6)){
+      if(rng() < 0.6){
+        const x = worldX(W, r.cx) + (rng()-0.5)*2, z = worldZ(H, r.cy) + (rng()-0.5)*2;
+        const mg = new THREE.Group();
+        mg.add(meshT(boxTris(0,1.25,0,1.1,2.3,0.1), 0x3a3a42));
+        mg.add(meshT(boxTris(0,1.25,0.07,0.9,2.1,0.02), 0xaeb8c0, { roughness:0.15, metalness:0.7 }));
+        mg.position.set(x, 0, z);
+        mg.rotation.y = rng()*Math.PI*2;
+        group.add(mg);
+      }
+    }
+  }
+
+  /* Salidas con su geometria */
+  (def.exits || []).forEach((spec, e) => {
+    const cell = exitCells[e];
+    if(!cell) return;
+    const x = worldX(W,cell.i), z = worldZ(H,cell.j);
+    const ex = { type:spec.type, target:spec.target, i:cell.i, j:cell.j, x, z,
+      open:false, locked:spec.locked||null, jammed:!!spec.jammed, label:spec.label||'' };
+    if(spec.type === 'door'){
+      const doorG = new THREE.Group();
+      doorG.add(meshT(boxTris(-1.05,1.1,0,0.12,2.2,0.3), 0x4a4330));
+      doorG.add(meshT(boxTris(1.05,1.1,0,0.12,2.2,0.3), 0x4a4330));
+      doorG.add(meshT(boxTris(0,2.22,0,2.22,0.12,0.3), 0x4a4330));
+      const hinge = new THREE.Group();
+      hinge.add(meshT(boxTris(0.45,1.05,0,0.9,2.1,0.09), spec.locked==='red' ? 0x7a2020 : 0x6a4e2a));
+      hinge.add(meshT(sphTris(0.8,1.05,0.08, 0.05, 2, 4), spec.locked ? 0xa83030 : 0xc9a94a));
+      hinge.position.set(-0.45, 0, 0);
+      doorG.add(hinge);
+      doorG.position.set(x, 0, z);
+      doorG.rotation.y = rng()*Math.PI;
+      ex.mesh = doorG; ex.hinge = hinge;
+      group.add(doorG);
+    } else if(spec.type === 'stairs'){
+      const st = stairGroup(9, 1.6, 0x5a5a5a, 0x4a4a4a);
+      st.position.set(x, 0, z);
+      st.rotation.y = Math.floor(rng()*4)*Math.PI/2;
+      ex.mesh = st;
+      group.add(st);
+    } else if(spec.type === 'hole'){
+      const holeG = new THREE.Group();
+      const n = 8, T = [];
+      for(let k=0;k<n;k++){
+        const a0=k/n*Math.PI*2, a1=(k+1)/n*Math.PI*2;
+        T.push(0,-0.1,0, Math.cos(a0)*1.1,0,Math.sin(a0)*1.1, Math.cos(a1)*1.1,0,Math.sin(a1)*1.1);
+      }
+      holeG.add(meshT(T, 0x050505));
+      holeG.position.set(x, 0.02, z);
+      ex.mesh = holeG;
+      group.add(holeG);
+    } else if(spec.type === 'mirror'){
+      const mg = new THREE.Group();
+      mg.add(meshT(boxTris(0,1.25,0,1.3,2.5,0.12), 0x3a3a42));
+      mg.add(meshT(boxTris(0,1.25,0.08,1.05,2.25,0.02), 0xaeb8c0, { roughness:0.15, metalness:0.7 }));
+      mg.position.set(x, 0, z);
+      mg.rotation.y = rng()*Math.PI*2;
+      ex.mesh = mg;
+      group.add(mg);
+    } else if(spec.type === 'garage'){
+      const gg = new THREE.Group();
+      gg.add(meshT(boxTris(0,1.3,0,2.6,2.6,0.16), 0xb8b4a8));
+      for(let k=0;k<4;k++) gg.add(meshT(boxTris(0, 0.35+k*0.62, 0.09, 2.5,0.05,0.02), 0x8a867c));
+      gg.position.set(x, 0, z);
+      gg.rotation.y = rng()*Math.PI;
+      ex.mesh = gg;
+      group.add(gg);
+    }
+    exits.push(ex);
+  });
+
+  /* Objetos agarrables apoyados en suelo o mesas */
+  const itemSpecs = (def.items || []).slice();
+  itemSpecs.forEach(spec => {
+    let kind = spec, keyColor = null;
+    if(spec.startsWith('key:')){ kind = 'key'; keyColor = spec.split(':')[1]; }
+    let x, z, y;
+    if(tableTops.length && rng() < 0.5){
+      const tt = tableTops[Math.floor(rng()*tableTops.length)];
+      x = tt.x + (rng()-0.5)*0.5; z = tt.z + (rng()-0.5)*0.5; y = tt.y + 0.04;
+    } else {
+      let gi=0, gj=0, ok=false;
+      for(let a=0;a<60;a++){
+        const r = rooms[Math.floor(rng()*rooms.length)];
+        gi = r.x + Math.floor(rng()*r.w);
+        gj = r.y + Math.floor(rng()*r.h);
+        if(cellFloor(W,cells,gi,gj) && !occupied.has(gi+','+gj)){ ok=true; break; }
+      }
+      if(!ok) return;
+      x = worldX(W,gi) + (rng()-0.5)*1.2;
+      z = worldZ(H,gj) + (rng()-0.5)*1.2;
+      y = 0.06;
+    }
+    const mesh = makeWorldItem(kind, keyColor, rng);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    items.push({ kind, keyColor, x, z, y, mesh, noteIndex:Math.floor(rng()*NOTE_TEXTS.length), taken:false, bobPhase:rng()*6 });
+  });
+
+  /* Monstruos lejos del spawn */
+  for(const kind of (def.monsters || [])){
+    let mi=0, mj=0, ok=false;
+    for(let a=0;a<80;a++){
+      const r = rooms[Math.floor(rng()*rooms.length)];
+      mi = r.x + Math.floor(rng()*r.w);
+      mj = r.y + Math.floor(rng()*r.h);
+      if(cellFloor(W,cells,mi,mj) && !occupied.has(mi+','+mj)){
+        if(Math.abs(mi-spawnCell.cx) + Math.abs(mj-spawnCell.cy) > 8){ ok=true; break; }
+      }
+    }
+    if(!ok) continue;
+    const Cls = MonsterClasses[kind];
+    if(Cls) monsters.push(new Cls(worldX(W,mi), worldZ(H,mj), group, rng, null));
+  }
+
+  /* NPC seguro, unicamente en los niveles 7 y 16 */
+  if(def.npc){
+    const r = rooms[Math.min(1, rooms.length-1)] || rooms[0];
+    const nx = worldX(W, r.cx) + 1.2, nz = worldZ(H, r.cy);
+    const model = NpcModels[def.npc]();
+    model.position.set(nx, 0, nz);
+    model.rotation.y = Math.PI;
+    group.add(model);
+    npc = { kind:def.npc, x:nx, z:nz, model, talked:false, given:false, lineIdx:0 };
+  }
+
+  const canStand = (x, z) => {
+    const gi = Math.floor((x + W*CS/2) / CS);
+    const gj = Math.floor((z + H*CS/2) / CS);
+    if(!cellFloor(W,cells,gi,gj)) return false;
+    for(const b of blockers){
+      if(x > b.x0-0.3 && x < b.x1+0.3 && z > b.z0-0.3 && z < b.z1+0.3) return false;
+    }
+    return true;
+  };
+
+  const level = {
+    index, def, W, H, cells, group, blockers, exits, items, monsters, npc, lamps,
+    spawn:{ x:worldX(W,spawnCell.cx), z:worldZ(H,spawnCell.cy) },
+    surface:def.surface, flicker:def.flicker, stretch:def.stretch,
+    time:0, flickTimer:2+rng()*4, flickState:1,
+    canStand
+  };
+  for(const m of monsters) m.level = level;
+  return level;
+}
+
+/* ============================================================
+   Mobiliario exterior del vecindario: todo con triangulos.
+   ============================================================ */
+const OutFurn = {
+  car(rng, bodyColor){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.55,0, 1.9,0.5,4.2), bodyColor, { roughness:0.5, metalness:0.25 }));
+    g.add(meshT(boxTris(0,1.05,-0.3, 1.7,0.5,2.2), 0x22262c, { roughness:0.3 }));
+    for(const wx of [-0.95,0.95]) for(const wz of [-1.4,1.4]){
+      g.add(meshT(cylTris(wx,0.32,wz, 0.32,0.34,0.24, 6, true, false, 'z'), 0x14161a));
+    }
+    g.add(meshT(boxTris(0,0.62,-2.14, 1.6,0.16,0.06), 0xd8d4c0));
+    g.add(meshT(boxTris(0,0.62,2.14, 1.6,0.16,0.06), 0x8a2020));
+    return g;
+  },
+  streetLamp(){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,2.6,0, 0.1,0.12,5.2, 6, true, false), 0x4a4e52));
+    g.add(meshT(boxTris(0.5,5.1,0, 1.2,0.1,0.14), 0x4a4e52));
+    g.add(meshT(boxTris(1.05,4.96,0, 0.5,0.18,0.3), 0xd8d4b0));
+    const l = new THREE.PointLight(0xfff0c0, 0, 14, 1.8);
+    l.position.set(1.05, 4.8, 0);
+    g.add(l);
+    g.userData.lampLight = l;
+    return g;
+  },
+  hydrant(){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,0.32,0, 0.16,0.19,0.64, 6, true, true), 0x2a5a9a));
+    g.add(meshT(sphTris(0,0.7,0, 0.14, 2, 5), 0x2a5a9a));
+    g.add(meshT(boxTris(0.2,0.42,0, 0.16,0.12,0.14), 0x2a5a9a));
+    g.add(meshT(boxTris(-0.2,0.42,0, 0.16,0.12,0.14), 0x2a5a9a));
+    return g;
+  },
+  streetSign(){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,1.4,0, 0.05,0.06,2.8, 5, true, false), 0x5a5e62));
+    g.add(meshT(boxTris(0,2.6,0, 0.8,0.26,0.04), 0x1e6e34));
+    g.add(meshT(boxTris(0,2.6,0.03, 0.66,0.05,0.01), 0xd8d8d0));
+    return g;
+  },
+  tree(rng){
+    const g = new THREE.Group();
+    g.add(meshT(cylTris(0,1.4,0, 0.18,0.26,2.8, 6, true, true), 0x5a4030));
+    const leaf = 0x8a4a30 + Math.floor(rng()*0x203018);
+    for(let k=0;k<4;k++){
+      const a = rng()*Math.PI*2, rr = 0.5 + rng()*0.7;
+      g.add(meshT(sphTris(Math.cos(a)*rr, 3.1+rng()*1.1, Math.sin(a)*rr, 0.8+rng()*0.5, 2, 5), leaf, null, true));
+    }
+    return g;
+  },
+  bush(rng){
+    const g = new THREE.Group();
+    for(let k=0;k<3;k++){
+      g.add(meshT(sphTris((rng()-0.5)*0.9, 0.3+rng()*0.2, (rng()-0.5)*0.9, 0.35+rng()*0.2, 2, 4), 0x2e5a2e, null, true));
+    }
+    return g;
+  },
+  sellSign(){
+    const g = new THREE.Group();
+    g.add(meshT(boxTris(0,0.5,0, 0.07,1.0,0.07), 0x6a5a40));
+    g.add(meshT(boxTris(0,1.15,0, 1.0,0.6,0.05), 0xd8d0b8));
+    g.add(meshT(boxTris(0,1.28,0.03, 0.7,0.09,0.01), 0x30302a));
+    g.add(meshT(boxTris(0,1.06,0.03, 0.7,0.09,0.01), 0x30302a));
+    return g;
+  }
+};
+
+/* ============================================================
+   Nivel 25: VECINDARIO. Calle residencial soleada y vacia.
+   Casas entrables con salon, cocina, dormitorio y bano.
+   Sotanos con escaleras hacia otros niveles y la llave
+   blanca escondida en uno de ellos.
+   ============================================================ */
+const HOUSE_PALETTES = [
+  { wall:0xd8ccb8, roof:0x6a4434, door:0x5a3a28, floor:0x8a7a64, sofa:0x6a4e38, bed:0x7a4e4e, kitchen:0xb8b0a0 },
+  { wall:0xc2d0c6, roof:0x4e5a66, door:0x38485a, floor:0x7a8278, sofa:0x44584e, bed:0x50606e, kitchen:0xa8b0a4 },
+  { wall:0xdcc8b0, roof:0x74503a, door:0x6e4a30, floor:0x9a8468, sofa:0x8a5e3a, bed:0x6a5240, kitchen:0xc0b2a0 },
+  { wall:0xc8c2d4, roof:0x55506a, door:0x4a4460, floor:0x847e90, sofa:0x5a5472, bed:0x6e5e78, kitchen:0xb0aac0 },
+  { wall:0xd4d8c0, roof:0x5e6a4a, door:0x4e5a3c, floor:0x8c9078, sofa:0x5e6a48, bed:0x7a8264, kitchen:0xb8bca4 },
+  { wall:0xd8c0c0, roof:0x6e4848, door:0x5e3a3a, floor:0x94807c, sofa:0x7e5252, bed:0x8a6060, kitchen:0xc4a8a8 },
+  { wall:0xc4ccd4, roof:0x46525e, door:0x364450, floor:0x7c848c, sofa:0x485460, bed:0x54606c, kitchen:0xa8b2ba },
+  { wall:0xd8d0b4, roof:0x6e6038, door:0x5a5030, floor:0x908a70, sofa:0x6e6440, bed:0x7e7450, kitchen:0xc0b898 }
+];
+const HOUSE_BASEMENT = [false, true, false, false, false, true, false, false];
+const HOUSE_KEY = 1;
+
+function outWallSeg(g, x0, z0, x1, z1, h, color){
+  const cx = (x0+x1)/2, cz = (z0+z1)/2;
+  const len = Math.max(Math.abs(x1-x0), Math.abs(z1-z0));
+  const horiz = Math.abs(x1-x0) >= Math.abs(z1-z0);
+  g.add(meshT(boxTris(cx, h/2, cz, horiz ? len : 0.22, h, horiz ? 0.22 : len), color));
+  return { x0:Math.min(x0,x1)-0.12, x1:Math.max(x0,x1)+0.12, z0:Math.min(z0,z1)-0.12, z1:Math.max(z0,z1)+0.12 };
+}
+
+function buildHouse(pal, rng, basement, withKey){
+  const g = new THREE.Group();
+  const blockers = [];
+  const H = 2.8, FW = 6.4;
+  g.add(meshT(boxTris(0,0.06,0, 10.4,0.12,8.4), 0x8a8478));
+  /* Facade de dos plantas con puerta y ventanas */
+  blockers.push(outWallSeg(g, -5.2, -4.1, -1.8, -4.1, FW, pal.wall));
+  blockers.push(outWallSeg(g, -0.8, -4.1, 5.2, -4.1, FW, pal.wall));
+  g.add(meshT(boxTris(-1.3, (2.2+FW)/2, -4.1, 1.0, FW-2.2, 0.22), pal.wall));
+  g.add(meshT(boxTris(-1.3, 1.05, -4.14, 0.9, 2.1, 0.06), pal.door));
+  g.add(meshT(sphTris(-0.55, 1.05, -4.2, 0.05, 2, 4), 0xc9a94a));
+  for(const wx of [3.2, -3.6]){
+    g.add(meshT(boxTris(wx, 4.9, -4.22, 1.2, 1.1, 0.06), 0x2c3238));
+  }
+  g.add(meshT(boxTris(3.2, 1.7, -4.22, 1.4, 1.2, 0.06), 0x2c3238));
+  /* Paredes laterales y trasera (una planta + frontal superior) */
+  blockers.push(outWallSeg(g, -5.2, -4.1, -5.2, 4.1, FW, pal.wall));
+  blockers.push(outWallSeg(g, 5.2, -4.1, 5.2, 4.1, FW, pal.wall));
+  blockers.push(outWallSeg(g, -5.2, 4.1, 5.2, 4.1, FW, pal.wall));
+  /* Tejado a dos aguas */
+  g.add(meshT([ -5.6,FW,-4.5, 5.6,FW,-4.5, 0,8.2,0 ], pal.roof, null, true));
+  g.add(meshT([ -5.6,FW,4.5, 0,8.2,0, 5.6,FW,4.5 ], pal.roof, null, true));
+  g.add(meshT([ -5.6,FW,-4.5, 0,8.2,0, -5.6,FW,4.5 ], pal.roof, null, true));
+  g.add(meshT([ 5.6,FW,-4.5, 5.6,FW,4.5, 0,8.2,0 ], pal.roof, null, true));
+  /* Division interior: A en z=0, B en x=0 */
+  blockers.push(outWallSeg(g, -5.2, 0, -3.6, 0, H, 0xcabfa8));
+  blockers.push(outWallSeg(g, -2.6, 0, 2.6, 0, H, 0xcabfa8));
+  blockers.push(outWallSeg(g, 3.6, 0, 5.2, 0, H, 0xcabfa8));
+  blockers.push(outWallSeg(g, 0, -4, 0, -1.5, H, 0xcabfa8));
+  blockers.push(outWallSeg(g, 0, -0.5, 0, 4, H, 0xcabfa8));
+  /* Interior: salon (frontal izq), dormitorio (frontal der),
+     cocina (trasera izq), bano (trasera der) */
+  const lamp = Furn.lampCeiling(rng, { color:0xe8e0c8 });
+  lamp.position.set(-2.6, 0, -2);
+  g.add(lamp);
+  let sofa = Furn.sofa(rng, { color:pal.sofa }); sofa.position.set(-4.1, 0, -3.3); sofa.rotation.y = Math.PI/2; g.add(sofa);
+  blockers.push({ x0:-4.55, x1:-3.6, z0:-4.15, z1:-2.4 });
+  let tv = Furn.tv(rng); tv.position.set(-0.6, 0, -3.7); g.add(tv);
+  blockers.push({ x0:-1.2, x1:0, z0:-4.05, z1:-3.35 });
+  let lt = Furn.table(rng, { color:0x6a5638 }); lt.position.set(-2.6, 0, -1.9); g.add(lt);
+  blockers.push({ x0:-3.15, x1:-2.05, z0:-2.45, z1:-1.35 });
+  let bd = Furn.bed(rng, { color:pal.bed }); bd.position.set(3.8, 0, -3.1); bd.rotation.y = Math.PI/2; g.add(bd);
+  blockers.push({ x0:3.1, x1:4.5, z0:-3.9, z1:-2.3 });
+  let wr = Furn.wardrobe(rng, { color:0x4e4030 }); wr.position.set(0.7, 0, -0.45); wr.rotation.y = Math.PI; g.add(wr);
+  blockers.push({ x0:0.15, x1:1.25, z0:-0.8, z1:-0.1 });
+  /* Cocina */
+  let kt = Furn.table(rng, { color:pal.kitchen }); kt.position.set(-3.6, 0, 2.6); g.add(kt);
+  blockers.push({ x0:-4.35, x1:-2.85, z0:1.85, z1:3.35 });
+  const kc1 = Furn.chair(rng, { color:0x5a4a34 }); kc1.position.set(-4.4, 0, 2.6); kc1.rotation.y = Math.PI/2; g.add(kc1);
+  const kc2 = Furn.chair(rng, { color:0x5a4a34 }); kc2.position.set(-2.8, 0, 2.6); kc2.rotation.y = -Math.PI/2; g.add(kc2);
+  let kc = Furn.cup(rng, { color:0xd8d4c8 }); kc.position.set(-3.9, 0.81, 2.4); g.add(kc);
+  let kp = Furn.plate(rng, { color:0xd0ccc0 }); kp.position.set(-3.3, 0.81, 2.9); g.add(kp);
+  let ks = Furn.sink(rng); ks.position.set(-4.8, 0, 0.5); ks.rotation.y = Math.PI/2; g.add(ks);
+  blockers.push({ x0:-5.2, x1:-4.4, z0:0.15, z1:0.85 });
+  if(basement){
+    const st = stairGroup(8, 1.4, 0x4a4038, 0x3c342c);
+    st.position.set(-4.2, 0, 3.6);
+    st.rotation.y = Math.PI;
+    g.add(st);
+    g.add(meshT(boxTris(-4.2, 1.45, 4.0, 1.5, 2.9, 0.2), 0x241f18));
+  }
+  /* Bano */
+  let bto = Furn.toilet(rng); bto.position.set(4.6, 0, 3.5); g.add(bto);
+  blockers.push({ x0:4.2, x1:5.0, z0:3.1, z1:3.9 });
+  let bsi = Furn.sink(rng); bsi.position.set(2.8, 0, 3.6); g.add(bsi);
+  blockers.push({ x0:2.45, x1:3.15, z0:3.25, z1:3.95 });
+  /* Garaje adosado con puerta blanca */
+  g.add(meshT(boxTris(6.9, 0.06, 0, 3.4, 0.12, 4.4), 0x7e7a70));
+  blockers.push(outWallSeg(g, 5.2, -2.1, 8.6, -2.1, 2.8, pal.wall));
+  blockers.push(outWallSeg(g, 5.2, 2.1, 8.6, 2.1, 2.8, pal.wall));
+  blockers.push(outWallSeg(g, 8.6, -2.1, 8.6, 2.1, 2.8, pal.wall));
+  g.add(meshT(boxTris(8.45, 1.4, 0, 0.3, 2.8, 4.4), pal.wall));
+  /* Detalles exteriores */
+  const pot1 = Furn.flowerPot(rng, {}); pot1.position.set(-2.4, 0, -4.5); g.add(pot1);
+  const pot2 = Furn.flowerPot(rng, {}); pot2.position.set(0.4, 0, -4.5); g.add(pot2);
+  const mb = Furn.mailbox(rng, { color:0x3a3a3a }); mb.position.set(-6.4, 0, -5.4); g.add(mb);
+  if(withKey){
+    const keyMesh = makeWorldItem('key', 'white', rng);
+    keyMesh.position.set(-3.6, 0.85, 2.6);
+    g.add(keyMesh);
+    var keyItem = { kind:'key', keyColor:'white', x:-3.6, z:2.6, y:0.85, mesh:keyMesh, noteIndex:5, taken:false, bobPhase:0, local:true };
+  }
+  return { group:g, blockers, keyItem };
+}
+
+function buildNeighborhood(index, def){
+  const rng = mulberry32(4200 + index * 1337);
+  const group = new THREE.Group();
+  const blockers = [];
+  const items = [];
+  const exits = [];
+  const lamps = [];
+
+  /* Cielo desaturado y luz de mediodia */
+  const sky = meshT(sphTris(0,0,0, 120, 5, 8), 0x9fb6c4, { side:THREE.BackSide, fog:false });
+  group.add(sky);
+  const sun = new THREE.DirectionalLight(0xfff4e0, 1.35);
+  sun.position.set(-30, 50, 20);
+  group.add(sun);
+  group.add(new THREE.HemisphereLight(0xbcc8d4, 0x6a7a5e, 0.85));
+  group.fogColor = 0xb8c4cc; group.fogFar = 150;
+
+  const half = 62, halfZ = 40;
+  /* Cesped a ambos lados de la calzada */
+  group.add(meshT(planeTrisY(0, 0, 23.2, half*2, 34, true), 0x4e7a3c, null, true));
+  group.add(meshT(planeTrisY(0, 0, -23.2, half*2, 34, true), 0x4e7a3c, null, true));
+  /* Calzada de asfalto */
+  group.add(meshT(boxTris(0, 0.05, 0, half*2, 0.1, 8), 0x3a3a3c));
+  for(let x=-half+2; x<half-2; x+=6){
+    group.add(meshT(boxTris(x, 0.11, 0, 2.4, 0.02, 0.16), 0xc8c8c0));
+  }
+  /* Aceras: recta norte, recta sur y una curva hacia el césped */
+  group.add(meshT(boxTris(0, 0.06, -5, half*2, 0.12, 2), 0x9a968c));
+  group.add(meshT(boxTris(-38, 0.06, 5, 48, 0.12, 2), 0x9a968c));
+  const curveT = [];
+  for(let k=0;k<10;k++){
+    const a0 = k/10, a1 = (k+1)/10;
+    const r0 = 12 - a0*5, r1 = 12 - a1*5;
+    const cx = -14 + a0*10, cx1 = -14 + a1*10;
+    const z0 = 6 + Math.sin(a0*Math.PI/2)*8, z1 = 6 + Math.sin(a1*Math.PI/2)*8;
+    const w0 = 1 - a0*0.5, w1 = 1 - a1*0.5;
+    curveT.push(cx-w0,0.12,z0, cx1-w1,0.12,z1, cx1+w1,0.12,z1,  cx-w0,0.12,z0, cx1+w1,0.12,z1, cx+w0,0.12,z0);
+  }
+  group.add(meshT(curveT, 0x9a968c, null, true));
+
+  const houseXs = [-46, -16, 16, 46];
+  let keyItem = null;
+  houseXs.forEach((hx, side) => {
+    [1,-1].forEach((sgn, hi) => {
+      const idx = side + (sgn > 0 ? 0 : 4);
+      const pal = HOUSE_PALETTES[idx];
+      const h = buildHouse(pal, rng, HOUSE_BASEMENT[idx], idx === HOUSE_KEY);
+      h.group.position.set(hx, 0, sgn * 12.5);
+      if(sgn < 0) h.group.rotation.y = Math.PI;
+      group.add(h.group);
+      for(const b of h.blockers){
+        const bb = { x0:b.x0, x1:b.x1, z0:b.z0, z1:b.z1 };
+        if(sgn < 0){ const nz0 = -b.z1, nz1 = -b.z0; bb.z0 = nz0; bb.z1 = nz1; }
+        bb.x0 += hx; bb.x1 += hx;
+        blockers.push(bb);
+      }
+      if(h.keyItem){
+        const ki = h.keyItem;
+        if(sgn < 0){ ki.x = -ki.x; ki.z = -ki.z; }
+        ki.x += hx; ki.world = true;
+        items.push(ki);
+      }
+      /* Garaje: puerta blanca como salida hacia otros niveles */
+      const garX = hx + (sgn > 0 ? 6.9 : -6.9), garZ = sgn * 12.5;
+      exits.push({ type:'garage', target:1, i:0, j:0, x:garX, z:garZ + (sgn>0?2.2:-2.2),
+        open:false, locked:null, jammed:false, label:'PUERTA DE GARAJE' });
+      /* Sotano con escaleras hacia los niveles de la serie */
+      if(HOUSE_BASEMENT[idx]){
+        const stX = hx + (sgn > 0 ? -4.2 : 4.2), stZ = sgn * (12.5 - 3.6);
+        exits.push({ type:'stairs', target: sgn > 0 ? 19 : 20, i:0, j:0, x:stX, z:stZ,
+          open:false, locked:null, jammed:false, label:'ESCALERA DEL SOTANO' });
+      }
+      /* Detalles del jardín */
+      const bu = OutFurn.bush(rng); bu.position.set(hx-4 + rng()*2, 0, sgn*7.4); group.add(bu);
+      const bu2 = OutFurn.bush(rng); bu2.position.set(hx+3 + rng()*2, 0, sgn*7.4); group.add(bu2);
+      const tb = Furn.trashBin(rng, { color:0x3e5a3e }); tb.position.set(hx+5.6, 0, sgn*7.2); group.add(tb);
+      blockers.push({ x0:hx+5.1, x1:hx+6.1, z0:sgn*7.2-0.4, z1:sgn*7.2+0.4 });
+    });
+  });
+  /* Cartel de "Se vende" en una casa */
+  const sv = OutFurn.sellSign(); sv.position.set(-11.5, 0, 7.6); sv.rotation.y = 0.4; group.add(sv);
+
+  /* Vehiculos aparcados: varios blancos y uno rojo */
+  [[-52,2.6,0xffffff],[-30,2.6,0xffffff],[-2,2.6,0xd8d8d8],[24,2.6,0xa82828],[48,2.6,0xe8e8e8],
+   [-40,-2.6,0xffffff],[8,-2.6,0xdcdcdc],[36,-2.6,0xffffff]].forEach(cd => {
+    const car = OutFurn.car(rng, cd[2]);
+    car.position.set(cd[0], 0.05, cd[1]);
+    car.rotation.y = cd[1] > 0 ? 0 : Math.PI;
+    group.add(car);
+    blockers.push({ x0:cd[0]-1.1, x1:cd[0]+1.1, z0:cd[1]-2.2, z1:cd[1]+2.2 });
+  });
+
+  /* Farolas a lo largo de la calle */
+  for(let x=-52; x<=52; x+=26){
+    const l1 = OutFurn.streetLamp(); l1.position.set(x, 0, -5.6); group.add(l1);
+    lamps.push(l1);
+    blockers.push({ x0:x-0.2, x1:x+0.2, z0:-5.8, z1:-5.4 });
+    const l2 = OutFurn.streetLamp(); l2.position.set(x+13, 0, 5.6); l2.rotation.y = Math.PI; group.add(l2);
+    lamps.push(l2);
+    blockers.push({ x0:x+12.8, x1:x+13.2, z0:5.4, z1:5.8 });
+  }
+  /* Boca de incendios azul, señal de calle verde, arbol de hojas rojizas */
+  const hy = OutFurn.hydrant(); hy.position.set(12, 0, 6.3); group.add(hy);
+  blockers.push({ x0:11.7, x1:12.3, z0:6.0, z1:6.6 });
+  const sgn2 = OutFurn.streetSign(); sgn2.position.set(-56, 0, 6.2); group.add(sgn2);
+  blockers.push({ x0:-56.2, x1:-55.8, z0:6.0, z1:6.4 });
+  const tr = OutFurn.tree(rng); tr.position.set(-34, 0, 7.6); group.add(tr);
+  blockers.push({ x0:-34.6, x1:-33.4, z0:7.0, z1:8.2 });
+  const tr2 = OutFurn.tree(rng); tr2.position.set(30, 0, -7.6); group.add(tr2);
+  blockers.push({ x0:29.4, x1:30.6, z0:-8.2, z1:-7.0 });
+
+  /* Objets sueltos: baterias, agua, botiquin, notas */
+  [[ 'battery', -20, 1.2 ],[ 'water', 20, -1.2 ],[ 'medkit', 40, 1.4 ],[ 'note', -44, -1.2 ],[ 'battery', 56, -1.0 ]]
+  .forEach(it => {
+    const mesh = makeWorldItem(it[0], null, rng);
+    mesh.position.set(it[1], 0.16, it[2]);
+    group.add(mesh);
+    items.push({ kind:it[0], keyColor:null, x:it[1], z:it[2], y:0.16, mesh, noteIndex:4, taken:false, bobPhase:rng()*6 });
+  });
+
+  /* Puerta de luz blanca al final de la calle: la salida real */
+  const ld = new THREE.Group();
+  ld.add(meshT(boxTris(0,1.6,0, 2.4,3.2,0.3), 0xf4f4f0, { emissive:0xd8d8d0, emissiveIntensity:0.9 }));
+  ld.add(meshT(boxTris(0,1.6,0.2, 1.7,2.9,0.05), 0xffffff, { emissive:0xffffff, emissiveIntensity:1.4 }));
+  const ldLight = new THREE.PointLight(0xffffff, 1.4, 18, 1.4);
+  ldLight.position.set(0, 1.8, 1);
+  ld.add(ldLight);
+  ld.position.set(58, 0, 0);
+  group.add(ld);
+  exits.push({ type:'lightdoor', target:25, i:0, j:0, x:58, z:0, open:false, locked:'white', jammed:false, label:'PUERTA DE LUZ', mesh:ld });
+
+  const canStand = (x, z) => {
+    if(Math.abs(x) > half-1 || Math.abs(z) > halfZ) return false;
+    for(const b of blockers){
+      if(x > b.x0-0.3 && x < b.x1+0.3 && z > b.z0-0.3 && z < b.z1+0.3) return false;
+    }
+    return true;
+  };
+
+  return {
+    index, def, W:0, H:0, cells:null, group, blockers, exits, items, monsters:[], npc:null, lamps,
+    spawn:{ x:0, z:-1.5 }, surface:'asphalt', flicker:false, stretch:false, outdoor:true,
+    time:0, flickTimer:1e9, flickState:1, fogColor:0xb8c4cc, fogFar:150, sun,
+    canStand
+  };
+}
+
+/* ============================================================
+   Nivel final: pasillo blanco y puerta de luz con cierre
+   narrativo. Sin monstruos. La puerta termina la partida.
+   ============================================================ */
+function buildFinalLevel(index, def){
+  const rng = mulberry32(99000 + index);
+  const group = new THREE.Group();
+  const items = [];
+  const L = 26;
+  group.add(meshT(boxTris(0, 0.05, 0, 4, 0.1, L), 0xe8e8e4));
+  group.add(meshT(boxTris(0, 3.1, 0, 4, 0.1, L), 0xe8e8e4));
+  group.add(meshT(boxTris(-2.05, 1.55, 0, 0.1, 3.2, L), 0xf2f2ee));
+  group.add(meshT(boxTris(2.05, 1.55, 0, 0.1, 3.2, L), 0xf2f2ee));
+  group.add(meshT(boxTris(0, 1.55, -L/2, 4, 3.2, 0.1), 0xf2f2ee));
+  group.add(new THREE.AmbientLight(0xffffff, 1.0));
+  const pl = new THREE.PointLight(0xffffff, 0.9, 30, 1.2);
+  pl.position.set(0, 2.8, -6);
+  group.add(pl);
+  const door = meshT(boxTris(0, 1.5, L/2-0.3, 2.2, 3.0, 0.16), 0xffffff, { emissive:0xffffff, emissiveIntensity:1.6 });
+  group.add(door);
+  const dl = new THREE.PointLight(0xffffff, 1.6, 20, 1.2);
+  dl.position.set(0, 1.7, L/2-1.4);
+  group.add(dl);
+  group.fogColor = 0xe8e8e4; group.fogFar = 60;
+  const noteMesh = makeWorldItem('note', null, rng);
+  noteMesh.position.set(0.8, 0.16, -4);
+  group.add(noteMesh);
+  items.push({ kind:'note', keyColor:null, x:0.8, z:-4, y:0.16, mesh:noteMesh, noteIndex:6, taken:false, bobPhase:0 });
+  const exits = [{ type:'lightdoor', target:-1, i:0, j:0, x:0, z:L/2-0.8,
+    open:false, locked:null, jammed:false, label:'PUERTA DE LUZ', mesh:door }];
+  const canStand = (x, z) => Math.abs(x) < 1.7 && z > -L/2+0.5 && z < L/2-0.7;
+  return {
+    index, def, W:0, H:0, cells:null, group, blockers:[], exits,
+    items, monsters:[], npc:null, lamps:[], spawn:{ x:0, z:-L/2+2 },
+    surface:'concrete', flicker:false, stretch:false, time:0,
+    flickTimer:1e9, flickState:1, fogColor:0xe8e8e4, fogFar:60, canStand
+  };
+}
+
+/* ============================================================
+   Jugador: movimiento con colisiones por celdas y bloques,
+   puntero con bloqueo YXZ, estamina, bateria, respiracion.
+   ============================================================ */
+const keys = {};
+const hud = {
+  health:$('healthBar'), stamina:$('staminaBar'), battery:$('batteryBar'),
+  levelName:$('levelBanner'), prompt:$('interact'), vignette:$('redVignette'),
+  flash:$('damageFlash'), distortion:$('distortOverlay'), story:$('storyText'),
+  crosshair:$('crosshair'), msg:$('msgCenter')
+};
+let gameState = 'title';
+let level = null;
+let flares = [];
+
+class Player {
+  constructor(camera){
+    this.camera = camera;
+    this.x = 0; this.z = 0;
+    this.yaw = 0; this.pitch = 0;
+    this.vx = 0; this.vz = 0;
+    this.health = 100; this.stamina = 100; this.battery = 100;
+    this.hasFlashlight = false;
+    this.flashlightOn = false;
+    this.running = false;
+    this.moveAmt = 0;
+    this.stepDist = 0;
+    this.bobT = 0;
+    this.surface = 'carpet';
+    this.flashlight = new THREE.SpotLight(0xffe8c0, 0, 18, 0.62, 0.55, 1.4);
+    this.flashTarget = new THREE.Object3D();
+    this.flashTarget.position.set(0, 0, -1);
+    this._ray = new THREE.Raycaster();
+    this._rayPos = new THREE.Vector3();
+    this._ray.far = 14;
+    camera.add(this.flashlight);
+    camera.add(this.flashTarget);
+    this.flashlight.position.set(0.25, -0.2, 0.1);
+    this.flashlight.target = this.flashTarget;
+    this.lookTarget = new THREE.Vector3();
+    this.damageCd = 0;
+  }
+  isMoving(){ return this.moveAmt > 0.5; }
+  isFacing(x, z, dot){
+    const dx = x - this.x, dz = z - this.z;
+    const d = Math.hypot(dx, dz);
+    if(d < 0.001) return true;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    return (dx*fx + dz*fz) / d >= dot;
+  }
+  takeDamage(dmg, source){
+    if(this.damageCd > 0) return;
+    this.damageCd = 0.5;
+    this.health = Math.max(0, this.health - dmg);
+    hud.flash.style.opacity = '0.75';
+    setTimeout(() => { hud.flash.style.opacity = '0'; }, 180);
+    if(this.health <= 0) gameOver(source || '');
+  }
+  update(dt){
+    const locked = document.pointerLockElement === renderer.domElement;
+    let ix = 0, iz = 0;
+    if(locked && gameState === 'playing'){
+      if(keys['KeyW']) iz -= 1;
+      if(keys['KeyS']) iz += 1;
+      if(keys['KeyA']) ix -= 1;
+      if(keys['KeyD']) ix += 1;
+    }
+    const moving = (ix !== 0 || iz !== 0);
+    this.running = moving && keys['ShiftLeft'] && this.stamina > 1;
+    if(this.running){
+      this.stamina = Math.max(0, this.stamina - CONFIG.staminaDrain * dt);
+    } else {
+      this.stamina = Math.min(100, this.stamina + CONFIG.staminaRegen * dt);
+    }
+    const spd = this.running ? CONFIG.runSpeed : CONFIG.walkSpeed;
+    let mx = 0, mz = 0;
+    if(moving){
+      const l = Math.hypot(ix, iz);
+      ix /= l; iz /= l;
+      const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+      mx = (ix * c - iz * s) * spd;
+      mz = (iz * c + ix * s) * spd;
+    }
+    this.moveAmt = Math.hypot(mx, mz);
+    /* Colisiones: se prueba X y Z por separado para deslizar
+       junto a las paredes sin atravesarlas ni atascarse */
+    if(level && level.canStand){
+      const nx = this.x + mx * dt;
+      if(level.canStand(nx, this.z)) this.x = nx;
+      const nz = this.z + mz * dt;
+      if(level.canStand(this.x, nz)) this.z = nz;
+    } else {
+      this.x += mx * dt; this.z += mz * dt;
+    }
+    /* Pasos con eco segun el suelo */
+    if(this.moveAmt > 0.1){
+      this.stepDist += this.moveAmt * dt;
+      const stride = this.running ? 2.1 : 1.55;
+      if(this.stepDist > stride){
+        this.stepDist = 0;
+        Audio3D.footstep(this.surface, this.running);
+      }
+    }
+    /* Bateria de la linterna */
+    if(this.flashlightOn){
+      this.battery = Math.max(0, this.battery - CONFIG.batteryDrain * dt);
+      if(this.battery <= 0) this.setFlash(false);
+    }
+    /* Respiration de camara y balanceo al andar */
+    this.bobT += dt * (this.running ? 11 : 7) * (this.moveAmt > 0.1 ? 1 : 0.25);
+    const bob = Math.sin(this.bobT) * 0.028 * (0.4 + this.moveAmt / CONFIG.runSpeed);
+    this.damageCd = Math.max(0, this.damageCd - dt);
+    const eye = CONFIG.eyeHeight + bob + Math.sin(performance.now() * 0.0011) * 0.012;
+    this.camera.position.set(this.x, eye, this.z);
+    this.camera.rotation.set(this.pitch, this.yaw, Math.sin(this.bobT * 0.5) * 0.006, 'YXZ');
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.set(this.pitch, this.yaw, Math.sin(this.bobT * 0.5) * 0.006);
+    const f = this.flashlightOn ? (0.55 + this.battery / 200) : 0;
+    this.flashlight.intensity = f;
+    this.surface = level ? level.surface : 'carpet';
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    this.lookTarget.copy(dir);
+    /* Objeto que el jugador esta mirando: raycast contra los
+       modelos de monstruos (lo usa el Mimo para revelarse) */
+    this.lookObj = null;
+    if(level && level.monsters.length){
+      this._ray.set(this.camera.getWorldPosition(this._rayPos), dir);
+      const hits = this._ray.intersectObjects(level.monsters.map(m => m.model), true);
+      if(hits.length && hits[0].distance < 14){
+        let o = hits[0].object;
+        while(o.parent && !level.monsters.some(m => m.model === o)) o = o.parent;
+        this.lookObj = o;
+      }
+    }
+  }
+  setFlash(on){
+    if(on && !this.hasFlashlight) return;
+    if(on && this.battery <= 0) return;
+    this.flashlightOn = on;
+    Audio3D.blip(on ? 700 : 500, 0.05, 0.04, 'square');
+  }
+}
+
+let player = null;
+let inventory = [];
+
+function invHas(kind, keyColor){
+  return inventory.some(it => it.kind === kind && (keyColor === undefined || it.keyColor === keyColor));
+}
+function invAdd(kind, keyColor){
+  if(inventory.length >= 12){ return false; }
+  inventory.push({ kind, keyColor: keyColor || null });
+  Audio3D.pickup();
+  renderInventory();
+  return true;
+}
+function invRemove(idx){ inventory.splice(idx, 1); renderInventory(); }
+function invUse(idx){
+  const it = inventory[idx];
+  if(!it) return;
+  switch(it.kind){
+    case 'flashlight':
+      player.setFlash(!player.flashlightOn);
+      break;
+    case 'battery':
+      if(!player.hasFlashlight){ break; }
+      player.battery = Math.min(100, player.battery + 60);
+      Audio3D.blip(880, 0.12, 0.05, 'sine');
+      invRemove(idx);
+      break;
+    case 'medkit':
+      player.health = Math.min(100, player.health + 45);
+      Audio3D.heal();
+      invRemove(idx);
+      break;
+    case 'water':
+      player.stamina = Math.min(100, player.stamina + 55);
+      Audio3D.blip(300, 0.2, 0.05, 'sine');
+      invRemove(idx);
+      break;
+    case 'flare':
+      spawnFlare();
+      invRemove(idx);
+      break;
+    case 'note':
+      showNote(NOTE_TEXTS[it.noteIndex % NOTE_TEXTS.length]);
+      break;
+    case 'key':
+      setMsg('La llave se usa en puertas cerradas de su color.');
+      break;
+    case 'tools':
+      setMsg('Las herramientas se combinan con cinta adhesiva.');
+      break;
+    case 'tape':
+      setMsg('La cinta se combina con herramientas.');
+      break;
+    case 'repairkit':
+      setMsg('Repara puertas atascadas al interactuar con ellas.');
+      break;
+  }
+}
+function invCombine(a, b){
+  const A = inventory[a], B = inventory[b];
+  if(!A || !B) return;
+  const pair = [A.kind, B.kind].sort().join('+');
+  if(pair === 'battery+flashlight' && (B.kind === 'battery' || A.kind === 'battery')){
+    const bi = inventory.findIndex(x => x.kind === 'battery');
+    if(bi < 0){ setMsg('Necesitas una bateria.'); return; }
+    player.battery = 100;
+    Audio3D.blip(880, 0.14, 0.05, 'sine');
+    invRemove(bi);
+    setMsg('Linterna recargada.');
+  } else if(pair === 'tape+tools'){
+    invRemove(Math.max(a, b)); invRemove(Math.min(a, b));
+    invAdd('repairkit');
+    setMsg('Has preparado un equipo de reparacion.');
+  } else {
+    setMsg('Esos objetos no se pueden combinar.');
+  }
+}
+function invDrop(idx){
+  const it = inventory[idx];
+  if(!it || !level) return;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const dx = player.x + fx * 0.9, dz = player.z + fz * 0.9;
+  if(!level.canStand(dx, dz)){ setMsg('No hay sitio para soltarlo aqui.'); return; }
+  const mesh = makeWorldItem(it.kind, it.keyColor, Math.random);
+  mesh.position.set(dx, 0.06, dz);
+  level.group.add(mesh);
+  level.items.push({ kind:it.kind, keyColor:it.keyColor, x:dx, z:dz, y:0.06, mesh,
+    noteIndex:Math.floor(Math.random()*NOTE_TEXTS.length), taken:false, bobPhase:0 });
+  Audio3D.drop();
+  invRemove(idx);
+}
+function spawnFlare(){
+  if(!level) return;
+  const l = new THREE.PointLight(0xff5020, 2.4, 12, 1.6);
+  l.position.set(player.x, 0.35, player.z);
+  level.group.add(l);
+  flares.push({ light:l, t:9 });
+  Audio3D.flare();
+}
+function updateFlares(dt){
+  for(let i = flares.length - 1; i >= 0; i--){
+    const f = flares[i];
+    f.t -= dt;
+    f.light.intensity = Math.max(0, 2.4 * (f.t / 9)) * (0.85 + Math.random() * 0.3);
+    if(f.t <= 0){
+      level.group.remove(f.light);
+      flares.splice(i, 1);
+    }
+  }
+}
+
+/* ============================================================
+   HUD, mensajes e inventario en pantalla
+   ============================================================ */
+function setMsg(text){
+  const el = hud.msg;
+  el.textContent = text;
+  el.style.opacity = '1';
+  clearTimeout(setMsg._t);
+  setMsg._t = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+}
+function updateHUD(){
+  if(!player) return;
+  hud.health.style.width = player.health + '%';
+  hud.stamina.style.width = player.stamina + '%';
+  hud.battery.style.width = player.battery + '%';
+}
+function renderInventory(){
+  const grid = $('invGrid');
+  grid.innerHTML = '';
+  inventory.forEach((it, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'invslot' + (i === selectedSlot ? ' selected' : '');
+    const def = ItemDefs[it.kind] || { name:it.kind, glyph:'nota' };
+    const nm = document.createElement('div');
+    nm.className = 'iname';
+    nm.textContent = def.name + (it.kind === 'key' && it.keyColor ? ' (' + it.keyColor.toUpperCase() + ')' : '');
+    cell.appendChild(makeItemGlyph(def.glyph));
+    cell.appendChild(nm);
+    cell.onclick = () => { selectedSlot = i; renderInventory(); };
+    cell.oncontextmenu = (e) => { e.preventDefault(); invDrop(i); };
+    grid.appendChild(cell);
+  });
+  for(let i = inventory.length; i < 12; i++){
+    const cell = document.createElement('div');
+    cell.className = 'invslot';
+    grid.appendChild(cell);
+  }
+  const sel = inventory[selectedSlot];
+  const det = $('invDetail');
+  if(sel){
+    const def = ItemDefs[sel.kind] || { name:sel.kind, desc:'' };
+    det.textContent = def.name + (sel.kind === 'key' && sel.keyColor ? ' (' + sel.keyColor.toUpperCase() + ')' : '') + ' - ' + def.desc;
+  } else {
+    det.textContent = 'Inventario vacio.';
+  }
+}
+let selectedSlot = 0;
+
+/* ============================================================
+   Interaccion: el objeto mas cercano frente al jugador
+   ============================================================ */
+let currentTarget = null;
+function scanInteract(){
+  currentTarget = null;
+  if(!level || gameState !== 'playing') { hud.prompt.textContent = ''; return; }
+  let best = null, bestD = CONFIG.interactDistance;
+  const consider = (x, z, obj) => {
+    const d = dist2d(player.x, player.z, x, z);
+    if(d < bestD && player.isFacing(x, z, 0.55)){ best = obj; bestD = d; }
+  };
+  for(const it of level.items){
+    if(it.taken) continue;
+    consider(it.x, it.z, { type:'item', ref:it });
+  }
+  for(const ex of level.exits){
+    consider(ex.x, ex.z, { type:'exit', ref:ex });
+  }
+  if(level.npc) consider(level.npc.x, level.npc.z, { type:'npc', ref:level.npc });
+  for(const m of level.monsters){
+    if(m.kind !== 'mimo' || !m.pushable) continue;
+    consider(m.x, m.z, { type:'monster', ref:m });
+  }
+  currentTarget = best;
+  if(!best){ hud.prompt.textContent = ''; return; }
+  const r = best.ref;
+  if(best.type === 'item'){
+    const nm = (ItemDefs[r.kind] || {}).name || 'objeto';
+    hud.prompt.textContent = 'E - Agarrar ' + nm;
+  } else if(best.type === 'npc'){
+    hud.prompt.textContent = 'E - Hablar';
+  } else if(best.type === 'monster'){
+    hud.prompt.textContent = 'E - Empujar';
+  } else {
+    const ex = r;
+    if(ex.type === 'door'){
+      if(ex.open) hud.prompt.textContent = '';
+      else if(ex.jammed) hud.prompt.textContent = 'E - Forzar puerta (se necesita equipo de reparacion)';
+      else if(ex.locked) hud.prompt.textContent = 'E - Abrir (cierrase con llave ' + ex.locked.toUpperCase() + ')';
+      else hud.prompt.textContent = 'E - Abrir puerta';
+    }
+    else if(ex.type === 'stairs') hud.prompt.textContent = 'E - ' + (ex.label || 'Bajar las escaleras');
+    else if(ex.type === 'hole') hud.prompt.textContent = 'E - Descender por el agujero';
+    else if(ex.type === 'mirror') hud.prompt.textContent = 'E - Atravesar el espejo';
+    else if(ex.type === 'garage') hud.prompt.textContent = 'E - ' + (ex.label || 'Abrir la puerta del garaje');
+    else if(ex.type === 'lightdoor') hud.prompt.textContent = ex.locked ? 'E - Puerta de luz (se necesita la llave blanca)' : 'E - Cruzar la puerta de luz';
+  }
+}
+function doInteract(){
+  if(!currentTarget) return;
+  const t = currentTarget;
+  if(t.type === 'item'){
+    const it = t.ref;
+    if(invAdd(it.kind, it.keyColor)){
+      it.taken = true;
+      level.group.remove(it.mesh);
+    } else {
+      setMsg('El inventario esta lleno.');
+    }
+  } else if(t.type === 'npc'){
+    advanceNpcDialog(t.ref);
+  } else if(t.type === 'monster'){
+    const m = t.ref;
+    if(m && m.push){
+      const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+      m.push(fx * 0.45, fz * 0.45);
+      Audio3D.drawer();
+    }
+  } else if(t.type === 'exit'){
+    useExit(t.ref);
+  }
+}
+function useExit(ex){
+  if(ex.type === 'door'){
+    if(ex.open){ return; }
+    if(ex.jammed){
+      const rk = inventory.findIndex(x => x.kind === 'repairkit');
+      if(rk >= 0){
+        invRemove(rk);
+        ex.jammed = false;
+        setMsg('Has reparado la bisagra con la cinta y las herramientas.');
+        Audio3D.drawer();
+      } else {
+        setMsg('La puerta esta atascada. Necesitas combinar cinta y herramientas.');
+        Audio3D.door(false);
+      }
+      return;
+    }
+    if(ex.locked){
+      const ki = inventory.findIndex(x => x.kind === 'key' && x.keyColor === ex.locked);
+      if(ki >= 0){
+        invRemove(ki);
+        ex.locked = null;
+        setMsg('La llave encaja. La puerta se abre.');
+      } else {
+        setMsg('Cerrada. Se necesita la llave ' + ex.locked.toUpperCase() + '.');
+        Audio3D.door(false);
+        return;
+      }
+    }
+    ex.open = true;
+    ex.animT = 0;
+    Audio3D.door(true);
+    setTimeout(() => goToLevel(ex.target, 'Puerta'), 900);
+  } else if(ex.type === 'lightdoor'){
+    if(ex.locked){
+      const ki = inventory.findIndex(x => x.kind === 'key' && x.keyColor === 'white');
+      if(ki >= 0){
+        invRemove(ki);
+        ex.locked = null;
+        setMsg('La llave blanca gira. La luz se abre del todo.');
+        Audio3D.door(true);
+      } else {
+        setMsg('No se abre. Falta la llave blanca.');
+        return;
+      }
+    }
+    if(level.def.custom === 'final') startEnding();
+    else goToLevel(25, 'Puerta de luz');
+  } else if(ex.type === 'garage'){
+    ex.open = !ex.open;
+    ex.animT = 0;
+    Audio3D.door(ex.open);
+    if(ex.open) setTimeout(() => goToLevel(ex.target, 'Puerta de garaje'), 900);
+  } else if(ex.type === 'stairs'){
+    goToLevel(ex.target, ex.label || 'Escaleras');
+  } else if(ex.type === 'hole'){
+    goToLevel(ex.target, 'Agujero en el suelo');
+  } else if(ex.type === 'mirror'){
+    goToLevel(ex.target, 'Espejo');
+  }
+}
+
+/* ============================================================
+   Transiciones entre niveles con fundido, sonido y guardado
+   ============================================================ */
+let pendingLevel = -1;
+function goToLevel(target, viaLabel){
+  if(gameState !== 'playing') return;
+  gameState = 'transition';
+  hud.prompt.textContent = '';
+  Audio3D.whoosh();
+  const fade = $('fade');
+  fade.style.opacity = '1';
+  setTimeout(() => {
+    loadLevel(target);
+    fade.style.opacity = '0';
+    gameState = 'playing';
+  }, 750);
+}
+
+/* ============================================================
+   Dialogos de los NPCs seguros (solo niveles 7 y 16)
+   ============================================================ */
+function advanceNpcDialog(npc){
+  const data = NpcDialogs[npc.kind];
+  if(npc.lineIdx < data.lines.length){
+    showOverlay('dialog', data.name, data.lines[npc.lineIdx]);
+    npc.lineIdx++;
+    Audio3D.npcVoice();
+    return;
+  }
+  if(!npc.given){
+    npc.given = true;
+    invAdd(data.gift);
+    setMsg('El NPC te entrega: ' + (ItemDefs[data.gift] || {}).name + '.');
+  }
+  hideOverlay();
+}
+function showOverlay(kind, title, text){
+  if(kind === 'dialog'){
+    gameState = 'dialog';
+    $('dialogName').textContent = title;
+    $('dialogText').textContent = text;
+    $('dialogBox').classList.remove('hidden');
+  } else {
+    gameState = 'note';
+    $('noteBody').textContent = text;
+    $('noteScreen').classList.remove('hidden');
+  }
+  document.exitPointerLock && document.exitPointerLock();
+}
+function showNote(text){ showOverlay('note', 'Nota encontrada', text); Audio3D.drawer(); }
+function hideOverlay(){
+  $('dialogBox').classList.add('hidden');
+  $('noteScreen').classList.add('hidden');
+  if(gameState === 'note' || gameState === 'dialog') gameState = 'playing';
+  if(renderer && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
+}
+
+/* ============================================================
+   Sistema de miedo: distorsion, vineta roja, musica, latidos
+   ============================================================ */
+function updateFear(dt){
+  if(!level || !level.monsters.length){
+    Audio3D.setDanger(0);
+    Audio3D.heartbeat(0, dt);
+    Audio3D.breathing(0, dt);
+    hud.vignette.style.opacity = '0';
+    hud.distortion.style.opacity = '0';
+    return;
+  }
+  let near = 1e9;
+  for(const m of level.monsters){
+    const d = m.distTo(player.x, player.z);
+    if(d < near) near = d;
+  }
+  const danger = Math.max(0, Math.min(1, 1 - near / CONFIG.fearRange));
+  Audio3D.setDanger(danger);
+  Audio3D.heartbeat(danger, dt);
+  Audio3D.breathing(danger, dt);
+  hud.vignette.style.opacity = String(danger * 0.85);
+  hud.distortion.style.opacity = String(danger * 0.5);
+}
+
+/* ============================================================
+   Escena, camara y renderizador
+   ============================================================ */
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 260);
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.pixelRatioCap));
+renderer.domElement.id = 'game-canvas';
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+applyQuality(settings.quality);
+function applyQuality(q){
+  settings.quality = q;
+  renderer.shadowMap.enabled = CONFIG.shadows[q];
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'baja' ? 1 : CONFIG.pixelRatioCap));
+}
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ============================================================
+   Carga de nivel: libera el anterior por completo (sin fugas
+   de memoria) y construye el nuevo con su semilla fija
+   ============================================================ */
+let currentLevelIndex = -1;
+function disposeLevel(lv){
+  if(!lv) return;
+  scene.remove(lv.group);
+  lv.group.traverse(o => {
+    if(o.geometry) o.geometry.dispose();
+    if(o.material){
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(m => m.dispose());
+    }
+  });
+  flares = [];
+}
+function loadLevel(index){
+  disposeLevel(level);
+  level = buildLevel(index);
+  currentLevelIndex = index;
+  scene.add(level.group);
+  const fogC = level.fogColor !== undefined ? level.fogColor : level.def.fog;
+  const fogFar = level.fogFar !== undefined ? level.fogFar : level.def.fogFar;
+  scene.fog = new THREE.Fog(fogC, 2, fogFar);
+  scene.background = new THREE.Color(fogC);
+  player.x = level.spawn.x; player.z = level.spawn.z;
+  player.yaw = Math.PI * (index % 2 ? 0.5 : 1.5);
+  player.pitch = 0;
+  player.health = Math.max(player.health, 25);
+  player.hasFlashlight = invHas('flashlight');
+  saveProgress(index);
+  hud.levelName.textContent = level.def.name;
+  hud.levelName.style.opacity = '1';
+  clearTimeout(loadLevel._bn);
+  loadLevel._bn = setTimeout(() => { hud.levelName.style.opacity = '0'; }, 4200);
+  if(level.def.story){
+    hud.story.textContent = level.def.story;
+    hud.story.style.opacity = '1';
+    clearTimeout(loadLevel._st);
+    loadLevel._st = setTimeout(() => { hud.story.style.opacity = '0'; }, 9000);
+  }
+  Audio3D.stopHum();
+  Audio3D.stopWind();
+  if(level.outdoor){
+    Audio3D.startWind();
+  } else {
+    Audio3D.startHum();
+  }
+  flares = [];
+}
+
+/* ============================================================
+   Animacion de entrada: habitacion normal, pared, distorsion
+   ============================================================ */
+let introState = null;
+function startIntro(){
+  gameState = 'intro';
+  showScreen(null);
+  $('hud').classList.add('hidden');
+  const g = new THREE.Group();
+  g.add(meshT(planeTrisY(0, 0, 0, 12, 12, true), 0x8a7a5a, null, true));
+  g.add(meshT(boxTris(0, 1.5, -3, 12, 3, 0.2), 0xa8945a));
+  g.add(meshT(boxTris(0, 3.05, 0, 12, 0.1, 12), 0x988450));
+  const lampG = Furn.lampCeiling(mulberry32(7), { color:0xd8d4b8 });
+  lampG.position.set(0, 0, 0.5);
+  g.add(lampG);
+  const lampLight = new THREE.PointLight(0xfff2c0, 0.9, 12, 1.6);
+  lampLight.position.set(0, 2.6, 0.5);
+  g.add(lampLight);
+  g.add(new THREE.AmbientLight(0xfff2c0, 0.35));
+  disposeLevel(level);
+  level = { group:g, blockers:[], exits:[], items:[], monsters:[], npc:null, lamps:[],
+    surface:'carpet', flicker:true, stretch:false, time:0, flickTimer:0.4, flickState:1,
+    fogColor:0x141006, fogFar:20, canStand:() => true, index:-1, def:{ name:'' } };
+  scene.add(g);
+  scene.fog = new THREE.Fog(0x141006, 2, 20);
+  scene.background = new THREE.Color(0x141006);
+  player.x = 0; player.z = 2.6; player.yaw = 0; player.pitch = 0;
+  introState = { t:0, lampLight };
+  Audio3D.init();
+  Audio3D.startHum();
+  setDangerMusic(0);
+}
+function updateIntro(dt){
+  if(!introState) return;
+  introState.t += dt;
+  const t = introState.t;
+  if(t < 4.2){
+    player.z = 2.6 - (t / 4.2) * 4.9;
+  } else if(t < 5.2){
+    if(!introState.swept){
+      introState.swept = true;
+      Audio3D.distortionSweep();
+      Audio3D.stopHum();
+    }
+    $('fade').style.opacity = String(Math.min(1, (t - 4.2) * 1.6));
+    camera.rotation.z = Math.sin(t * 40) * 0.06 * (t - 4.2);
+  } else {
+    introState = null;
+    inventory = [];
+    player.health = 100; player.stamina = 100; player.battery = 100;
+    invAdd('flashlight');
+    player.hasFlashlight = true;
+    player.setFlash(true);
+    loadLevel(0);
+    $('hud').classList.remove('hidden');
+    $('fade').style.opacity = '0';
+    gameState = 'playing';
+    renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+  }
+}
+
+/* ============================================================
+   Muerte y final
+   ============================================================ */
+function gameOver(source){
+  if(gameState === 'gameover') return;
+  gameState = 'gameover';
+  document.exitPointerLock && document.exitPointerLock();
+  Audio3D.setDanger(0);
+  Audio3D.stopHum();
+  $('gameoverText').textContent = 'Has caido en ' + (level && level.def ? level.def.name : 'la oscuridad') +
+    (source ? '. Algo te alcanzo.' : '') + ' La partida volvera al ultimo nivel guardado: ' +
+    (loadProgress() ? 'NIVEL ' + (loadProgress().level + 1) : 'NIVEL 1');
+  $('gameoverScreen').classList.remove('hidden');
+  $('hud').classList.add('hidden');
+}
+function retryFromSave(){
+  const p = loadProgress();
+  const idx = p ? p.level : 0;
+  inventory = [];
+  invAdd('flashlight');
+  player.health = 100; player.stamina = 100; player.battery = 100;
+  player.hasFlashlight = true;
+  $('gameoverScreen').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  loadLevel(idx);
+  gameState = 'playing';
+  renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+}
+function startEnding(){
+  gameState = 'ending';
+  document.exitPointerLock && document.exitPointerLock();
+  Audio3D.setDanger(0);
+  Audio3D.stopHum();
+  Audio3D.npcVoice();
+  $('endingText').textContent =
+    'Cruzas la puerta y la luz te rodea por completo. No hay paredes, ni zumbido, ni pasillos que se repitan. ' +
+    'Detras queda un lugar que te observo mientras caminabas, paciente, seguro de que te quedarias.' +
+    '\n\nNo eras el primero, y no seras el ultimo. Pero tu si has salido.' +
+    '\n\nLos Backrooms no son un laberinto: son un estomago. Y esta vez, ha quedado vacio.' +
+    '\n\nFIN - NIVELES RECORRIDOS: ' + (currentLevelIndex + 1);
+  $('endingScreen').classList.remove('hidden');
+  $('hud').classList.add('hidden');
+  clearProgress();
+}
+
+/* ============================================================
+   Entrada de teclado y raton
+   ============================================================ */
+document.addEventListener('keydown', e => {
+  if(e.code === 'Tab') e.preventDefault();
+  keys[e.code] = true;
+  if(gameState === 'playing'){
+    if(e.code === 'KeyE') doInteract();
+    else if(e.code === 'KeyF') player.setFlash(!player.flashlightOn);
+    else if(e.code === 'Tab' || e.code === 'KeyI') openInventory();
+  } else if(gameState === 'inventory'){
+    if(e.code === 'Tab' || e.code === 'KeyI' || e.code === 'Escape') closeInventory();
+  } else if(gameState === 'note' || gameState === 'dialog'){
+    if(e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space'){
+      if(gameState === 'dialog' && level.npc && level.npc.lineIdx <= (NpcDialogs[level.npc.kind].lines.length)){
+        hideOverlay();
+      } else hideOverlay();
+    }
+  } else if(gameState === 'paused'){
+    if(e.code === 'Escape') resumeGame();
+  }
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+document.addEventListener('mousemove', e => {
+  if(gameState !== 'playing' || document.pointerLockElement !== renderer.domElement) return;
+  const s = 0.0022 * settings.sens;
+  player.yaw -= e.movementX * s;
+  player.pitch -= e.movementY * s;
+  player.pitch = Math.max(-CONFIG.pitchLimit, Math.min(CONFIG.pitchLimit, player.pitch));
+});
+renderer.domElement.addEventListener('click', () => {
+  if(gameState === 'playing' && document.pointerLockElement !== renderer.domElement){
+    Audio3D.init();
+    renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+  }
+});
+
+/* ============================================================
+   Inventario en pausa de juego
+   ============================================================ */
+function openInventory(){
+  gameState = 'inventory';
+  selectedSlot = Math.min(selectedSlot, Math.max(0, inventory.length - 1));
+  renderInventory();
+  $('inventoryScreen').classList.remove('hidden');
+  document.exitPointerLock && document.exitPointerLock();
+}
+function closeInventory(){
+  $('inventoryScreen').classList.add('hidden');
+  gameState = 'playing';
+  renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+}
+$('btnInvUse').onclick = () => invUse(selectedSlot);
+$('btnInvDrop').onclick = () => invDrop(selectedSlot);
+$('btnInvCombine').onclick = () => {
+  if(inventory.length < 2){ setMsg('Necesitas dos objetos para combinar.'); return; }
+  const other = (selectedSlot + 1) % inventory.length;
+  invCombine(selectedSlot, other);
+};
+$('btnInvClose').onclick = closeInventory;
+
+/* ============================================================
+   Pausa
+   ============================================================ */
+function pauseGame(){
+  if(gameState !== 'playing') return;
+  gameState = 'paused';
+  document.exitPointerLock && document.exitPointerLock();
+  $('pauseScreen').classList.remove('hidden');
+}
+function resumeGame(){
+  $('pauseScreen').classList.add('hidden');
+  hideOptions();
+  gameState = 'playing';
+  renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+}
+$('btnResume').onclick = resumeGame;
+$('btnQuitMenu').onclick = () => {
+  $('pauseScreen').classList.add('hidden');
+  hideOptions();
+  backToTitle();
+};
+document.addEventListener('pointerlockchange', () => {
+  if(gameState === 'playing' && document.pointerLockElement !== renderer.domElement){
+    pauseGame();
+  }
+});
+
+/* ============================================================
+   Menus: titulo, opciones, creditos
+   ============================================================ */
+function showScreen(id){
+  ['titleScreen','optionsScreen','credits','pauseScreen','gameoverScreen','endingScreen'].forEach(s => {
+    $(s).classList.add('hidden');
+  });
+  if(id) $(id).classList.remove('hidden');
+}
+let optionsReturn = 'title';
+$('btnPlay').onclick = () => {
+  Audio3D.init();
+  inventory = [];
+  player.health = 100; player.stamina = 100; player.battery = 100;
+  startIntro();
+};
+$('btnContinue').onclick = () => {
+  Audio3D.init();
+  const p = loadProgress();
+  showScreen(null);
+  $('hud').classList.remove('hidden');
+  gameState = 'playing';
+  loadLevel(p ? p.level : 0);
+  renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+};
+$('btnOptions').onclick = () => { optionsReturn = 'titleScreen'; showOptions(); };
+$('btnCredits').onclick = () => { showScreen('credits'); };
+$('btnCredBack').onclick = () => { showScreen('titleScreen'); };
+$('btnRetry').onclick = retryFromSave;
+$('btnGoMenu').onclick = backToTitle;
+$('btnEndMenu').onclick = backToTitle;
+function backToTitle(){
+  gameState = 'title';
+  showScreen('titleScreen');
+  $('hud').classList.add('hidden');
+  $('fade').style.opacity = '0';
+  Audio3D.stopHum();
+  Audio3D.stopWind();
+  Audio3D.setDanger(0);
+  disposeLevel(level);
+  level = null;
+  refreshContinue();
+}
+function showOptions(){
+  showScreen('optionsScreen');
+  $('optMusic').value = Math.round(settings.music * 100);
+  $('optSfx').value = Math.round(settings.sfx * 100);
+  $('optSens').value = Math.round(settings.sens * 100);
+  $('optQuality').value = settings.quality;
+}
+function hideOptions(){
+  $('optionsScreen').classList.add('hidden');
+}
+$('btnOptBack').onclick = () => {
+  saveSettings();
+  if(optionsReturn === 'pauseScreen'){ showScreen('pauseScreen'); }
+  else showScreen('titleScreen');
+};
+$('optMusic').oninput = e => { settings.music = e.target.value / 100; Audio3D.setVolumes(); };
+$('optSfx').oninput = e => { settings.sfx = e.target.value / 100; Audio3D.setVolumes(); };
+$('optSens').oninput = e => { settings.sens = e.target.value / 100; };
+$('optQuality').onchange = e => { applyQuality(e.target.value); saveSettings(); };
+function refreshContinue(){
+  const p = loadProgress();
+  $('btnContinue').style.display = p ? '' : 'none';
+}
+
+/* ============================================================
+   Bucle principal
+   ============================================================ */
+const clock = new THREE.Clock();
+let birdTimer = 6;
+function setDangerMusic(v){ Audio3D.setDanger(v); }
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if(gameState === 'intro'){
+    updateIntro(dt);
+    if(level){
+      level.time += dt;
+      updateFlicker(dt);
+    }
+    Audio3D.updateListener(camera);
+    renderer.render(scene, camera);
+    return;
+  }
+  if(gameState === 'playing' || gameState === 'transition'){
+    level.time += dt;
+    updateFlicker(dt);
+    player.update(dt);
+    updateFlares(dt);
+    for(const m of level.monsters){
+      m.update(player, dt);
+      m.model.position.set(m.x, 0, m.z);
+    }
+    if(level.npc){
+      const n = level.npc;
+      n.model.position.y = Math.sin(level.time * 1.6) * 0.02;
+      if(n.kind === 'guide') n.model.rotation.y += Math.sin(level.time * 0.5) * 0.002;
+    }
+    for(const it of level.items){
+      if(!it.taken && it.mesh){
+        it.bobPhase += dt;
+        it.mesh.position.y = it.y + Math.sin(it.bobPhase * 2.2) * 0.015;
+        it.mesh.rotation.y += dt * 0.6;
+      }
+    }
+    updateDoors(dt);
+    scanInteract();
+    updateFear(dt);
+    updateHUD();
+    if(level.outdoor){
+      birdTimer -= dt;
+      if(birdTimer <= 0){
+        birdTimer = 7 + Math.random() * 14;
+        Audio3D.birdCall();
+      }
+    }
+    if(level.stretch){
+      const s = 1 + Math.sin(level.time * 0.35) * 0.12;
+      camera.fov = 72 * s;
+      camera.updateProjectionMatrix();
+    } else if(camera.fov !== 72){
+      camera.fov = 72;
+      camera.updateProjectionMatrix();
+    }
+  }
+  Audio3D.updateListener(camera);
+  renderer.render(scene, camera);
+}
+function updateFlicker(dt){
+  if(!level.flicker) return;
+  level.flickTimer -= dt;
+  if(level.flickTimer <= 0){
+    level.flickTimer = 3 + Math.random() * 6;
+    level.flickState = 0.12;
+    Audio3D.humStutter();
+    setTimeout(() => { if(level) level.flickState = 1; }, 260 + Math.random() * 550);
+  }
+  const on = level.flickState >= 1;
+  for(const lamp of level.lamps){
+    const light = lamp.userData && (lamp.userData.light || lamp.userData.lampLight);
+    if(light) light.intensity = on ? light.userData.baseI || (light.userData.baseI = light.intensity) : light.userData.baseI * 0.08;
+  }
+}
+function updateDoors(dt){
+  for(const ex of level.exits){
+    if(ex.animT === undefined) continue;
+    if(ex.type === 'door' && ex.hinge){
+      ex.animT = Math.min(1, ex.animT + dt * 1.4);
+      ex.hinge.rotation.y = -1.9 * ex.animT;
+    } else if(ex.type === 'garage' && ex.mesh){
+      ex.animT = Math.min(1, ex.animT + dt * 0.9);
+      ex.mesh.position.y = 2.4 * ex.animT;
+    }
+  }
+}
+
+/* ============================================================
+   Arranque
+   ============================================================ */
+player = new Player(camera);
+scene.add(camera);
+loadSettings();
+Audio3D.setVolumes();
+refreshContinue();
+showScreen('titleScreen');
+animate();
+</script>
+</body>
+</html>
